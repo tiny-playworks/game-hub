@@ -17,6 +17,7 @@ import { WalletBadge } from '@/components/WalletBadge';
 import { useLocale } from '@/contexts/LocaleContext';
 import { usePlayerProfile } from '@/hooks/usePlayerProfile';
 import { formatMessage } from '@/lib/i18n';
+import { getDoraFromIndicator } from '@/lib/mahjongRiichi';
 import { updatePlayerProfile } from '@/lib/playerProfile';
 import { unlockAudioContext } from '@/lib/speech';
 import { cn } from '@/lib/utils';
@@ -111,7 +112,7 @@ export function GameHeader({
         <div className="riichi-header-dora">
           <span>{t('game.mahjong.dora')}</span>
           <div>
-            {toTileKeyedItems(game.doraIndicators, 'header-dora').map(
+            {toTileKeyedItems(game.doraIndicators.map(getDoraFromIndicator), 'header-dora').map(
               ({ tile, key }) => (
                 <RiichiTile key={key} tile={tile} variant="indicator" />
               ),

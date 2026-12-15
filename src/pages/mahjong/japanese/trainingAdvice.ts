@@ -23,7 +23,7 @@ export function getTrainingAdvice(
   const hasThreat = [0, 1, 2, 3]
     .filter((s) => s !== seat)
     .some((s) => threatOf(state, s) > 0);
-  const candidates = turn
+  const allCandidates = turn
     ? analysis.discardOptions
         .flatMap((option) => {
           // 同牌型优先保留赤牌；只建议引擎允许打出的实际手牌。
@@ -48,14 +48,15 @@ export function getTrainingAdvice(
             (a.danger ?? 0) - (b.danger ?? 0) ||
             a.tile - b.tile,
         )
-        .slice(0, 3)
     : [];
+  const candidates = allCandidates.slice(0, 3);
   const best = candidates[0];
   return {
     shanten: best?.shanten ?? analysis.shanten,
     ukeire: best?.ukeire ?? countRemaining(analysis.effectiveTiles, visible),
     effectiveTiles: analysis.effectiveTiles,
     candidates,
+    allCandidates,
     locked: state.riichiDeclared[seat],
     remaining: (tile: number) => remainingOf(getBaseTile(tile), visible),
   };

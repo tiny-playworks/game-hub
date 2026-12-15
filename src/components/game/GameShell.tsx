@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react';
 import { Link } from 'react-router-dom';
+import { GPT_ARCADE_COVERS } from '@/assets/gptAssets';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,6 +40,7 @@ import { ArcadeChallengePanel } from './ArcadeChallengePanel';
 import { stopSoundEffects, unlockAudioContext } from '@/lib/speech';
 import { FamilyStandingPill } from './FamilyStandingPill';
 import { SegmentedControl } from './SegmentedControl';
+import { LocalResumeNotice } from './LocalResumeNotice';
 import './game-shell.css';
 
 interface GameShellProps {
@@ -171,15 +173,24 @@ export const GameShell = ({
       <header className="game-shell-header sticky top-0 z-30">
         <div className="game-shell-topbar">
           <Link
-            to="/"
+            to="/#arcade-corner"
             aria-label={t('common.backToList')}
             className="game-shell-back"
           >
             <ChevronLeft className="size-5" />
-            <span>{t('arcade.corner')}</span>
+            <span>{t('library.title')}</span>
           </Link>
 
           <div className="game-shell-heading">
+            {id && GPT_ARCADE_COVERS[id] && (
+              <img
+                className="game-shell-crest"
+                src={GPT_ARCADE_COVERS[id]}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+              />
+            )}
             <h1>{title}</h1>
           </div>
 
@@ -244,6 +255,8 @@ export const GameShell = ({
             {toolbar && <div className="game-session-actions">{toolbar}</div>}
           </div>
           {arcade ? <ArcadeChallengePanel /> : null}
+          {arcade?.supportsResume ? <LocalResumeNotice failed={arcade.resumeSaveFailed} onRetry={arcade.retrySave} /> : null}
+          {arcade?.practiceOnly ? <p className="px-3 py-2 text-xs leading-5 text-muted-foreground">{t('resume.expired')}</p> : null}
           <div className="game-stage">{children}</div>
           {footer && <div className="game-shell-footer">{footer}</div>}
         </section>
@@ -294,11 +307,13 @@ export const GameShell = ({
         onOpenChange={(open) => pause(open)}
       >
         <DialogContent
-          className="paper-texture rounded-3xl"
+          className="paper-texture game-shell-dialog rounded-3xl"
           showCloseButton={false}
         >
-          <DialogTitle>{t('arcade.paused')}</DialogTitle>
-          <DialogDescription>{t('arcade.pauseHint')}</DialogDescription>
+          <DialogTitle>{t(arcade?.resuming ? 'resume.restored' : 'arcade.paused')}</DialogTitle>
+          <DialogDescription>{t(arcade?.resuming ? 'resume.restoredHint' : 'arcade.pauseHint')}</DialogDescription>
+          {arcade?.practiceOnly ? <p className="text-sm leading-6 text-muted-foreground">{t('resume.expired')}</p> : null}
+          {arcade?.resumeSaveFailed ? <LocalResumeNotice failed onRetry={arcade.retrySave} /> : null}
           <Button onClick={() => pause(false)}>{t('arcade.resume')}</Button>
           {restart && (
             <Button variant="outline" onClick={restart}>
@@ -311,7 +326,7 @@ export const GameShell = ({
         </DialogContent>
       </Dialog>
       <Dialog open={settingsOpen} onOpenChange={openSettings}>
-        <DialogContent className="paper-texture rounded-3xl">
+        <DialogContent className="paper-texture game-shell-dialog rounded-3xl">
           <DialogTitle>{t('arcade.settings')}</DialogTitle>
           <DialogDescription>{t('arcade.difficultyRestart')}</DialogDescription>
           <p className="text-xs text-muted-foreground">{t('play.trialHint')}</p>

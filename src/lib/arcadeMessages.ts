@@ -1,6 +1,5 @@
 export const arcadeMessages: Record<'zh' | 'en', Record<string, string>> = {
   zh: {
-    'arcade.corner': '街机角',
     'arcade.lines': '行',
     'arcade.score': '当前得分',
     'arcade.undo': '撤回',
@@ -294,7 +293,6 @@ export const arcadeMessages: Record<'zh' | 'en', Record<string, string>> = {
       '困难档为标准井字棋：先连成三子获胜，九格填满则和棋。',
   },
   en: {
-    'arcade.corner': 'Arcade',
     'arcade.lines': 'lines',
     'arcade.score': 'Score',
     'arcade.undo': 'Undo',

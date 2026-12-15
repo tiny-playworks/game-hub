@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { formatMessage, getMessage, type Locale } from '@/lib/i18n';
 import { getBaseTile } from '@/lib/mahjongRiichi';
-import { getFuritenReason } from '@/lib/riichiFuriten';
+import { getFuritenReason, isSutehaiFuriten } from '@/lib/riichiFuriten';
 import { analyzeRiichiHand } from '@/lib/riichiRules';
 import {
   evaluateSeatWin,
@@ -10,7 +10,7 @@ import {
   getSeatTurnOptions,
 } from './engine';
 import { visibleCountsFor } from './engine/ai';
-import { getWaits, removeTiles } from './engine/hand';
+import { furitenDiscards, getWaits, removeTiles } from './engine/hand';
 import { getTrainingAdvice } from './trainingAdvice';
 import type { RiichiGameState } from './types';
 
@@ -25,10 +25,27 @@ function previewLine(
   hand: number[],
   waits: number[],
   locale: Locale,
+  remaining: (tile: number) => number,
+  discard?: number,
 ): string {
+  const live = waits.filter((tile) => remaining(tile) > 0);
+  if (!live.length) return getMessage(locale, 'riichi.coach.dead');
+  const own = furitenDiscards(state, 0);
+  const furiten = state.furitenStates[0];
+  if (furiten.riichi || furiten.doujun) {
+    return getMessage(
+      locale,
+      furiten.riichi ? 'riichi.furiten.riichi' : 'riichi.furiten.doujun',
+    );
+  }
+  if (
+    isSutehaiFuriten(waits, discard === undefined ? own : [...own, discard])
+  ) {
+    return getMessage(locale, 'riichi.coach.furiten');
+  }
   const hands = [...state.hands];
   hands[0] = hand;
-  const values = waits
+  const values = live
     .map((winningTile) =>
       evaluateSeatWin({
         state: { ...state, hands },
@@ -48,6 +65,7 @@ function previewLine(
 export function getTenpaiHint(
   state: RiichiGameState,
   locale: Locale,
+  riichiSelecting = false,
 ): TenpaiHint | null {
   if (state.phase === 'end') return null;
   const hand = state.hands[0];
@@ -61,25 +79,46 @@ export function getTenpaiHint(
       kind: 'current',
       waiting: waits,
       remaining,
-      line: previewLine(state, hand, waits, locale),
+      line: previewLine(state, hand, waits, locale, remaining),
     };
   }
   const turn = getSeatTurnOptions(state, 0);
   if (!turn) return null;
   const analysis = analyzeRiichiHand({ hand, melds });
   const options: HintOption[] = [];
-  for (const option of analysis.discardOptions) {
-    if (option.shanten !== 0) continue;
-    const discardTile = turn.discardable.find(
-      (tile) => getBaseTile(tile) === option.discard,
+  const allowed = new Set(
+    riichiSelecting ? turn.riichiDiscards : turn.discardable,
+  );
+  const preview = riichiSelecting
+    ? {
+        ...state,
+        riichiDeclared: state.riichiDeclared.map(
+          (declared, seat) => seat === 0 || declared,
+        ),
+        doubleRiichi: state.doubleRiichi.map((value, seat) =>
+          seat === 0 ? state.firstTurn[0] : value,
+        ),
+      }
+    : state;
+  // 赤五和普通五的进张相同，但留在手里的宝牌会改变预计打点。
+  for (const discardTile of allowed) {
+    const option = analysis.discardOptions.find(
+      (item) => item.discard === getBaseTile(discardTile),
     );
-    if (discardTile === undefined) continue;
+    if (option?.shanten !== 0) continue;
     const after = removeTiles(hand, [discardTile]);
     if (!after) continue;
     options.push({
       discardTile,
       waiting: option.effectiveTiles,
-      line: previewLine(state, after, option.effectiveTiles, locale),
+      line: previewLine(
+        preview,
+        after,
+        option.effectiveTiles,
+        locale,
+        remaining,
+        discardTile,
+      ),
     });
   }
   return options.length ? { kind: 'discard', options, remaining } : null;
@@ -103,7 +142,7 @@ export function useRiichiViewModel(
     const reason = game
       ? getFuritenReason({
           waitingTiles: getWaits(hand, game.melds[0]),
-          ownDiscards: game.discardPiles[0],
+          ownDiscards: furitenDiscards(game, 0),
           state: game.furitenStates[0],
         })
       : null;
@@ -119,7 +158,8 @@ export function useRiichiViewModel(
       myFuritenReason: reason
         ? getMessage(locale, `riichi.furiten.${reason}`)
         : null,
-      tenpaiHint: game && hintsOpen ? getTenpaiHint(game, locale) : null,
+      tenpaiHint:
+        game && hintsOpen ? getTenpaiHint(game, locale, riichiSelecting) : null,
       trainingAdvice:
         game && hintsOpen ? getTrainingAdvice(game, riichiSelecting) : null,
     };

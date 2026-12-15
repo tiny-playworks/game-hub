@@ -4,6 +4,7 @@ import { formatMessage } from '@/lib/i18n';
 import type { CharacterDef } from '@/lib/playerCharacters';
 import { cn } from '@/lib/utils';
 import type { CharacterMoment } from '../characterMoments';
+import type { RiichiAiLevel } from '../engine/rules';
 import { formatPoints, getSeatWind, toMeldKeyedItems } from '../helpers';
 import type { RiichiGameState } from '../types';
 import { MeldTiles } from './MeldTiles';
@@ -18,6 +19,7 @@ function tileRotation(seat: 1 | 2 | 3): 0 | 90 | -90 {
 type Props = {
   seat: 1 | 2 | 3;
   game: RiichiGameState;
+  aiLevel?: RiichiAiLevel;
   timerLabel: string;
   timerClassName: string;
   isCurrentTurn: boolean;
@@ -29,6 +31,7 @@ type Props = {
 export function OpponentSeat({
   seat,
   game,
+  aiLevel,
   timerLabel,
   timerClassName,
   isCurrentTurn,
@@ -73,7 +76,13 @@ export function OpponentSeat({
           />
           <div>
             <strong>{t(character.nameKey)}</strong>
-            <small>{t(character.styleTagKeys[0])}</small>
+            {aiLevel ? (
+              <span className="riichi-ai-level">
+                {t(`riichi.settings.${aiLevel}`)}
+              </span>
+            ) : (
+              <small>{t(character.styleTagKeys[0])}</small>
+            )}
           </div>
         </div>
         <div className="riichi-seat-card-main">

@@ -19,7 +19,7 @@ const switches = [
   'chatter',
 ] as const;
 
-export function RiichiSettingsPanel({ ranked = false }: { ranked?: boolean }) {
+export function RiichiSettingsPanel({ ranked = false, hideDifficulty = false }: { ranked?: boolean; hideDifficulty?: boolean }) {
   const { t } = useLocale();
   const { riichiSettings, audioVolumes } = usePlayerProfile();
   const set = <K extends keyof RiichiPlayerSettings>(
@@ -194,9 +194,9 @@ export function RiichiSettingsPanel({ ranked = false }: { ranked?: boolean }) {
           </option>
         </select>
       </label>
-      {!ranked && (
+      {!ranked && !hideDifficulty && (
         <label className="riichi-settings-level">
-          <span>{t('riichi.settings.aiLevel')}</span>
+          <span>{t('riichi.coach.nextLevel')}</span>
           <select
             value={riichiSettings.aiLevel}
             onChange={(event) =>

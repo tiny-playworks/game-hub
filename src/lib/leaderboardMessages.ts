@@ -30,7 +30,7 @@ export const leaderboardMessages = {
     'leaderboard.overlay.viewBoard': '查看家庭排行榜',
     'leaderboard.feed.title': '家庭动态',
     'leaderboard.feed.viewAll': '查看榜单与全部动态',
-    'leaderboard.feed.empty': '暂无家庭动态，去街机角创下新纪录或开启家庭雀庄杯吧！',
+    'leaderboard.feed.empty': '暂无家庭动态，去游戏馆创下新纪录或开启家庭雀庄杯吧！',
     'leaderboard.feed.familyRecord': '{nickname} 在「{game}（{difficulty}）」创下家庭历史新纪录：{value} {unit}',
     'leaderboard.feed.weeklyChampion': '{nickname} 荣获 {weekId} 周「{game}（{difficulty}）」家庭周冠军（{value} {unit}）',
     'leaderboard.feed.familyCup': '{nickname} 夺得家庭雀庄杯冠军！',

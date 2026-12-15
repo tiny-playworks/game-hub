@@ -2,8 +2,6 @@ export const journeyMessages: Record<'zh' | 'en', Record<string, string>> = {
   zh: {
     'journey.title': '雀庄巡礼',
     'journey.subtitle': '带着一个小目标坐上牌桌。可以反复挑战，每一局都从同一局面开始。',
-    'journey.lobbyDescription': '十位驻场角色、十段主线课题。通关后解锁同主题的变化挑战，随时回来换一种解法。',
-    'journey.enter': '开始巡礼',
     'journey.characterEntry': '挑战角色巡礼',
     'journey.viewCharacterProfile': '查看角色档案与剧情',
     'journey.nextStage': '前往下一关：{title}',
@@ -93,8 +91,6 @@ export const journeyMessages: Record<'zh' | 'en', Record<string, string>> = {
   en: {
     'journey.title': 'Venue journey',
     'journey.subtitle': 'Take a seat with one small goal. Retry as often as you like from the same starting position.',
-    'journey.lobbyDescription': 'Ten resident characters and ten main stages. Clear a stage to unlock repeatable variations with the same tactical theme.',
-    'journey.enter': 'Start journey',
     'journey.characterEntry': 'Play this character’s journey',
     'journey.viewCharacterProfile': 'View character profile & stories',
     'journey.nextStage': 'Next stage: {title}',

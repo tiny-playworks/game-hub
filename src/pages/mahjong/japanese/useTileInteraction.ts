@@ -65,7 +65,7 @@ export function useTileInteraction({
   const lastTouchTime = useRef(0);
 
   const selectTile = useCallback(
-    (key: string, tile: number, source?: 'click' | 'touch') => {
+    (key: string, tile: number, source: 'click' | 'touch' = 'click') => {
       if (source === 'click' && Date.now() - lastTouchTime.current < 650) {
         return;
       }
@@ -149,6 +149,10 @@ export function useTileInteraction({
         }
 
         const key = event.key ? event.key.toLowerCase() : '';
+        if (event.repeat && key !== 'arrowleft' && key !== 'arrowright') {
+          if (key === 'enter' || key === ' ') event.preventDefault();
+          return;
+        }
         if ((key === 'enter' || key === ' ') && target?.closest('button, a') && !target.closest('.riichi-self-hand')) return;
 
         // Arrow navigation

@@ -1,0 +1,908 @@
+/* 局内只叠加光影，保留每一种已装备的桌布和牌背。 */
+.riichi-stage-screen .riichi-table-surface {
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 1px #e4c089a6,
+    inset 0 0 40px #030e1fd1,
+    0 2px 8px #0006;
+}
+.riichi-stage-screen .riichi-table-surface::before {
+  content: '';
+  position: absolute;
+  display: block;
+  inset: 0;
+  pointer-events: none;
+  border: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 7px #080f1d66,
+    inset 0 0 0 8px #e5c08747;
+  background:
+    radial-gradient(ellipse at 50% 46%, #4295a933, transparent 65%),
+    linear-gradient(
+      0deg,
+      #040d1bf7,
+      #071324b8 17%,
+      transparent 34%,
+      transparent 81%,
+      #06112088
+    );
+}
+.riichi-stage-screen .riichi-seat,
+.riichi-stage-screen .riichi-seat--self {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+}
+.riichi-stage-screen .riichi-status-ribbon {
+  min-width: 0;
+  width: max-content;
+  max-width: 90%;
+  border: 1px solid #dcbd8559;
+  border-radius: 99px;
+  background: #071725d9;
+  color: #ffe4af;
+  padding-inline: 16px;
+  height: 30px;
+}
+.riichi-stage-screen .riichi-seat-card {
+  border-radius: 16px;
+  background: linear-gradient(150deg, #172c40e0, #061626cc);
+  box-shadow:
+    inset 0 0 0 1px #e8cf9e36,
+    0 5px 15px #0206174a;
+}
+.riichi-stage-screen .riichi-seat--active .riichi-seat-card {
+  box-shadow:
+    inset 0 0 0 1px #efd093,
+    0 0 16px #edbd633d;
+}
+.riichi-stage-screen .riichi-seat-wind {
+  border-radius: 50%;
+  background: #f8e9c5;
+  color: #102235;
+  border: 1px solid #ecc78e;
+  width: 1.65em;
+  height: 1.65em;
+  font-size: 15px;
+  font-weight: 700;
+}
+.riichi-stage-screen .riichi-seat-card-main strong {
+  font-size: clamp(13px, 1.25vw, 20px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.riichi-stage-screen .riichi-seat-card-meta {
+  font-size: 11px;
+  color: #c3d4e1;
+}
+.riichi-stage-screen .riichi-self-instruction {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  color: #f1d6a8;
+  font-weight: 500;
+  font-size: 13px;
+  padding: 4px;
+  margin: 4px auto;
+}
+.riichi-key-help {
+  margin-left: 18px;
+  padding-left: 18px;
+  border-left: 1px solid #d7c8a74d;
+  font:
+    12px/1.5 system-ui,
+    sans-serif;
+  color: #b0c2d2;
+}
+.riichi-stage-screen .riichi-selected-action-bar {
+  order: 3;
+  margin: 4px auto 0;
+  padding: 0 0 0 12px;
+  background: #0a1a2c;
+  border: 1px solid #cfae785e;
+  border-radius: 10px;
+}
+.riichi-stage-screen .riichi-selected-action-bar button {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+}
+.riichi-stage-screen .riichi-selected-info {
+  color: #f6d296;
+  font-size: 13px;
+}
+.riichi-stage-screen
+  .riichi-seat--self:has(.riichi-selected-action-bar)
+  .riichi-action-dock {
+  display: none;
+}
+.riichi-stage-screen .riichi-self-melds:empty {
+  display: none;
+}
+.riichi-stage-screen .riichi-self-hand {
+  filter: drop-shadow(0 7px 6px #02091791);
+}
+.riichi-stage-screen .riichi-tile--matching .riichi-tile-rotator {
+  outline: 2px solid #ffcf72;
+  outline-offset: 0;
+}
+.riichi-stage-screen .riichi-tile--selected .riichi-tile-rotator {
+  outline: 2px solid #ffcf72;
+  box-shadow: 0 0 18px #ffc7668a;
+}
+
+/* 牌河从中央向外排，宽度同时受中区高度和宽度约束。 */
+.riichi-stage-screen .riichi-table-center {
+  container-type: size;
+}
+.riichi-stage-screen .riichi-center-board {
+  --river-size: clamp(12px, min(6.35cqh, 6.35cqw), 34px);
+  --hub-size: calc(6 * var(--river-size) + 5px);
+  --hub-gap: clamp(7px, 2.6cqh, 14px);
+  padding: 0;
+  gap: var(--hub-gap);
+  grid-template-columns: minmax(0, 1fr) var(--hub-size) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) var(--hub-size) minmax(0, 1fr);
+  overflow: visible;
+}
+.riichi-stage-screen .riichi-river {
+  position: relative;
+}
+.riichi-stage-screen .riichi-river-grid {
+  --riichi-river-tile-width: var(--river-size);
+  --riichi-river-tile-height: calc(var(--river-size) * 1.4);
+  --riichi-river-row-step: var(--riichi-river-tile-height);
+  gap: 1px;
+}
+.riichi-stage-screen .riichi-river-grid:has(> :nth-child(19)) {
+  --riichi-river-row-step: calc(var(--river-size) * 1.05);
+}
+.riichi-stage-screen .riichi-river-grid.is-dense {
+  --riichi-river-row-step: calc(var(--river-size) * 0.84);
+}
+.riichi-stage-screen .riichi-river--seat-0 {
+  align-items: flex-start;
+}
+.riichi-stage-screen .riichi-river--seat-2 {
+  align-items: flex-end;
+}
+.riichi-stage-screen .riichi-river-grid--seat-1 {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform-origin: 0 0;
+  transform: rotate(-90deg) translateX(-50%);
+}
+.riichi-stage-screen .riichi-river-grid--seat-3 {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform-origin: 100% 0;
+  transform: rotate(90deg) translateX(50%);
+}
+.riichi-stage-screen .riichi-center-console {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px;
+  gap: calc(var(--river-size) * 0.22);
+  background: radial-gradient(ellipse at 50% -25%, #365363, #0c2130 70%);
+  border: 1px solid #d0b681;
+  border-radius: calc(var(--river-size) * 0.58);
+  box-shadow:
+    0 0 0 3px #071822,
+    0 0 0 4px #a8987e94,
+    inset 0 0 0 3px #0e202d,
+    inset 0 0 0 4px #9aafac6b,
+    0 5px 12px #030815b5;
+}
+.riichi-stage-screen .riichi-center-console[data-turn]::after {
+  content: '';
+  position: absolute;
+  width: 44%;
+  height: 3px;
+  border-radius: 4px;
+  background: #ffe8ac;
+  box-shadow:
+    0 0 6px #ffbe55,
+    0 0 14px #ffae46;
+}
+.riichi-center-console[data-turn='0']::after {
+  bottom: -2px;
+}
+.riichi-center-console[data-turn='2']::after {
+  top: -2px;
+}
+.riichi-center-console[data-turn='1']::after {
+  right: 0;
+  transform: translateX(50%) rotate(90deg);
+}
+.riichi-center-console[data-turn='3']::after {
+  left: 0;
+  transform: translateX(-50%) rotate(90deg);
+}
+.riichi-stage-screen .riichi-center-round {
+  gap: 0.25em;
+  line-height: 1.1;
+}
+.riichi-stage-screen .riichi-center-round > :is(span, strong) {
+  font-size: var(--river-size);
+  line-height: 1.1;
+  color: #f9dfaf;
+}
+.riichi-stage-screen .riichi-center-round small {
+  font-size: clamp(8px, calc(var(--river-size) * 0.46), 15px);
+  white-space: nowrap;
+}
+.riichi-stage-screen .riichi-center-wall {
+  font-size: calc(var(--river-size) * 0.67);
+  color: #e1edf0;
+  line-height: 1.3;
+}
+.riichi-stage-screen .riichi-center-indicators .riichi-tile--indicator {
+  --riichi-tile-width: calc(var(--river-size) * 0.94);
+  --riichi-tile-height: calc(var(--river-size) * 1.31);
+}
+.riichi-stage-screen .riichi-center-stick--0 {
+  top: calc(50% + var(--hub-size) / 2 - 8px);
+}
+.riichi-stage-screen .riichi-center-stick--2 {
+  bottom: calc(50% + var(--hub-size) / 2 - 8px);
+}
+.riichi-stage-screen .riichi-center-stick--1 {
+  left: calc(50% + var(--hub-size) / 2 - 28px);
+}
+.riichi-stage-screen .riichi-center-stick--3 {
+  right: calc(50% + var(--hub-size) / 2 - 28px);
+}
+
+@media (min-width: 1100px) and (min-height: 650px) {
+  .riichi-stage-screen .riichi-table-grid {
+    inset: 16px 18px 12px;
+    grid-template-rows: clamp(92px, 13vh, 128px) minmax(0, 1fr) clamp(
+        172px,
+        24vh,
+        236px
+      );
+    grid-template-columns: 142px minmax(0, 1fr) 142px;
+  }
+  .riichi-stage-screen .riichi-status-ribbon {
+    top: 24px;
+    left: 22px;
+    max-width: 26%;
+    transform: none;
+  }
+  .riichi-stage-screen .riichi-seat--top {
+    gap: 8px;
+    justify-content: center;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-seat-card {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 18px 4px 6px;
+    border-radius: 36px;
+    gap: 12px;
+  }
+  .riichi-stage-screen .riichi-seat .riichi-character-avatar {
+    width: clamp(38px, 5.4vh, 56px);
+    height: clamp(38px, 5.4vh, 56px);
+    min-width: 0;
+    min-height: 0;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card {
+    padding: 13px 2px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card-main strong {
+    font-size: clamp(14px, 1.1vw, 17px);
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-opponent-hand-slot {
+    height: clamp(16px, 2.9vh, 29px);
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-tile-back {
+    --riichi-tile-width: clamp(16px, 2.9vh, 29px);
+    --riichi-tile-height: clamp(23px, 4vh, 40px);
+  }
+  .riichi-stage-screen .riichi-seat--self {
+    --hand-tile: min(6.45cqw, 6.5vh, 68px);
+    justify-content: flex-start;
+    gap: 1px;
+    padding: 0;
+  }
+  .riichi-stage-screen .riichi-table-seat-self {
+    container-type: inline-size;
+  }
+  .riichi-stage-screen .riichi-self-meta {
+    flex-direction: row;
+    min-height: 0;
+    gap: 18px;
+  }
+  .riichi-stage-screen .riichi-self-meta .riichi-character-avatar {
+    width: clamp(32px, 4.6vh, 48px);
+    height: clamp(32px, 4.6vh, 48px);
+  }
+  .riichi-stage-screen .riichi-self-meta .riichi-seat-card-main {
+    gap: 9px;
+  }
+  .riichi-stage-screen .riichi-self-clock {
+    width: min(62%, 520px);
+  }
+  .riichi-stage-screen .riichi-self-play-row {
+    min-height: 0;
+    margin: 10px 0 6px;
+  }
+  .riichi-stage-screen .riichi-seat--top:has(.riichi-seat-melds) {
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto;
+    justify-content: center;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-seat-card {
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+}
+
+/* 工具栏与牌桌共用深色底，为当前比较的舍牌留出固定位置。 */
+.riichi-stage-screen .riichi-desktop-rail {
+  --foreground: #f6f0e4;
+  --muted-foreground: #aec0ce;
+  --primary: #f5d090;
+  --card: #102232;
+  --border: #ffffff21;
+  border-color: #d4bd8d40;
+  background: linear-gradient(165deg, #142b3b, #0b1926 88%);
+}
+.riichi-stage-screen .riichi-desktop-rail-nav {
+  padding: 0;
+  background: #091a27a6;
+  border-bottom: 1px solid #d4bd8d30;
+}
+.riichi-stage-screen .riichi-desktop-rail-button {
+  border: 0;
+  border-radius: 0;
+  color: #b8c9d4;
+  font:
+    600 14px/1.35 system-ui,
+    sans-serif;
+  min-width: 0;
+  min-height: 46px;
+}
+.riichi-stage-screen .riichi-desktop-rail-button--active,
+.riichi-stage-screen .riichi-desktop-rail-button:hover {
+  color: #ffdfaa;
+  background: linear-gradient(0deg, #eecc9217, transparent);
+  box-shadow: inset 0 -2px #ecc489;
+}
+.riichi-stage-screen .riichi-desktop-panel {
+  border: 0;
+}
+.riichi-stage-screen .riichi-desktop-panel-body {
+  padding: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #5b6d79 transparent;
+}
+.riichi-coach {
+  color: #f2eee4;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.riichi-coach-readout {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 14px;
+  background: linear-gradient(115deg, #334857, #1c3343);
+  border: 1px solid #ecc89059;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px #fff1,
+    0 6px 18px #020e1a33;
+  font-size: 12px;
+  color: #d1dce1;
+}
+.riichi-coach-readout > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.riichi-coach-readout > span {
+  padding-left: 17px;
+  border-left: 1px solid #d4bd8d42;
+}
+.riichi-coach-readout strong {
+  display: block;
+  color: #ffdda5;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.riichi-coach-readout strong small {
+  font-size: 14px;
+}
+.riichi-coach h3 {
+  margin: 22px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.riichi-coach h3 svg {
+  color: #f1cf9a;
+}
+.riichi-coach h3 small {
+  margin-left: auto;
+  font-size: 12px;
+  color: #f7d499;
+}
+.riichi-coach-choice {
+  width: 100%;
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 11px;
+  align-items: center;
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid #ffffff16;
+  font-size: 13px;
+  color: #d7e2e8;
+  cursor: pointer;
+}
+.riichi-coach-choice[aria-pressed='true'] {
+  background: #efc58114;
+  color: #ffdda5;
+  box-shadow: inset 3px 0 #efc581;
+  border-radius: 4px 8px 8px 4px;
+  border-color: transparent;
+}
+.riichi-coach-choice small {
+  display: block;
+  color: #9edac5;
+}
+.riichi-coach-choice [data-risk='medium'] {
+  color: #f5ce89;
+}
+.riichi-coach-choice [data-risk='high'] {
+  color: #ff9d8a;
+}
+.riichi-coach-choice .riichi-tile--indicator,
+.riichi-coach-outs .riichi-tile--indicator {
+  --riichi-tile-width: 25px;
+  --riichi-tile-height: 35px;
+}
+.riichi-coach p {
+  color: #a9becb;
+  font-size: 12px;
+  line-height: 1.65;
+  margin: 12px 0;
+}
+.riichi-coach .riichi-coach-ron {
+  color: #ffdda5;
+}
+.riichi-coach .riichi-coach-note {
+  border-top: 1px solid #ffffff1f;
+  margin-top: 18px;
+  padding-top: 12px;
+}
+.riichi-coach-outs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(35px, 1fr));
+  row-gap: 12px;
+}
+.riichi-coach-outs > div {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #c3d6de;
+}
+.riichi-difficulty-note {
+  margin-top: 9px;
+  color: #bdcfd9;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.riichi-difficulty {
+  display: flex;
+  gap: 6px;
+}
+.riichi-difficulty button {
+  flex: 1;
+  font-size: 14px;
+  min-height: 44px;
+  color: #d4e1e9;
+  border: 1px solid #d4e1e933;
+  border-radius: 8px;
+}
+.riichi-difficulty button[aria-pressed='true'] {
+  background: #e8c689;
+  color: #172a39;
+  border-color: #f8ddaa;
+  font-weight: bold;
+}
+@media (max-height: 800px) {
+  .riichi-coach-readout {
+    padding: 10px 12px;
+  }
+  .riichi-coach h3 {
+    margin: 12px 0 8px;
+  }
+  .riichi-coach-choice {
+    padding-block: 5px;
+    min-height: 49px;
+  }
+  .riichi-coach-outs {
+    row-gap: 7px;
+  }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .riichi-key-help {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .riichi-stage-screen .riichi-desktop-rail-button {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .riichi-stage-screen .riichi-seat-card-main strong {
+    font-size: 10px;
+  }
+  .riichi-stage-screen .riichi-seat-card-meta {
+    font-size: 9px;
+  }
+  .riichi-stage-screen .riichi-seat-wind {
+    font-size: 12px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card {
+    padding: 7px 0;
+    border-radius: 10px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card-meta {
+    justify-content: center;
+  }
+  .riichi-stage-screen .riichi-status-ribbon {
+    height: 26px;
+  }
+  .riichi-stage-screen .riichi-self-instruction {
+    font-size: 12px;
+  }
+  .riichi-stage-screen .riichi-selected-action-bar {
+    width: auto;
+    max-width: 100%;
+    padding-left: 6px;
+    gap: 6px;
+  }
+  .riichi-stage-screen .riichi-selected-action-bar button {
+    font-size: 13px;
+    min-width: 0;
+    min-height: 42px;
+    padding: 0 10px;
+  }
+  .riichi-stage-screen .riichi-desktop-panel:has(.riichi-coach) {
+    inset: 64px 14px auto;
+    width: auto;
+    max-height: min(52dvh, calc(100dvh - 365px));
+    border: 1px solid #eac98f59;
+    border-radius: 14px;
+    box-shadow: 0 8px 44px #030b19d1;
+  }
+  .riichi-stage-screen .riichi-desktop-panel-body {
+    flex: 1 1 auto;
+    padding: 12px;
+  }
+  .riichi-coach-readout {
+    padding-block: 8px;
+  }
+  .riichi-coach h3 {
+    margin: 10px 0 6px;
+  }
+  .riichi-coach-choice {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+}
+
+.riichi-rail-collapse {
+  width: 36px;
+  display: grid;
+  place-items: center;
+  color: #bbced8;
+}
+.riichi-rail-collapse:hover {
+  color: #ffdfaa;
+}
+.riichi-stage-screen .riichi-ai-level {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  color: #ddc59e;
+  line-height: 1.4;
+}
+.riichi-stage-screen .riichi-seat--side .riichi-character-heading > div {
+  text-align: center;
+}
+.riichi-indicator-label {
+  color: #b9cccf;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.riichi-stage-screen .riichi-center-indicators {
+  align-items: center;
+  gap: 4px;
+}
+.riichi-center-indicators:not([data-count='1']) .riichi-indicator-label {
+  display: none;
+}
+.riichi-table-shortcuts {
+  display: none;
+  position: absolute;
+  z-index: 10;
+  top: 20px;
+  right: 22px;
+  gap: 6px;
+}
+.riichi-table-shortcuts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #dfebee;
+  background: #071827e0;
+  border-radius: 20px;
+  border: 1px solid #d2bb935c;
+  padding: 0 12px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.riichi-table-shortcuts button span {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #c7d9e2;
+  border-radius: 50%;
+}
+.riichi-table-shortcuts button[aria-pressed='true'] {
+  background: #173e45;
+  color: #f5e8c8;
+  border-color: #a7d9c6;
+}
+.riichi-table-shortcuts button[aria-pressed='true'] span {
+  background: #80edbc;
+  box-shadow: 0 0 8px #6effbb91;
+  border-color: #80edbc;
+}
+@media (min-width: 1100px) and (min-height: 650px) {
+  .riichi-table-shortcuts {
+    display: flex;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-character-heading > div {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-character-heading strong {
+    font-size: 17px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-character-heading strong {
+    font-size: 17px;
+  }
+  .riichi-stage-screen .riichi-table-grid:has(.riichi-action-dock) {
+    grid-template-rows: clamp(92px, 13vh, 128px) minmax(0, 1fr) clamp(
+        210px,
+        26vh,
+        255px
+      );
+  }
+  .riichi-stage-screen .riichi-seat--self .riichi-action-dock {
+    padding-block: 5px;
+    min-height: 0;
+  }
+}
+@media (max-width: 1099px), (max-height: 649px) {
+  .riichi-stage-screen .riichi-indicator-label,
+  .riichi-stage-screen .riichi-ai-level {
+    display: none;
+  }
+  .riichi-stage-screen
+    .riichi-desktop-rail:not(.riichi-desktop-rail--open)
+    .riichi-desktop-rail-button {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 701px) {
+  .riichi-stage-screen
+    .riichi-desktop-rail:not(.riichi-desktop-rail--open)
+    .riichi-desktop-rail-button {
+    flex-direction: column;
+    padding: 8px 0;
+    min-height: 66px;
+    font-size: 12px;
+  }
+  .riichi-stage-screen
+    .riichi-desktop-rail:not(.riichi-desktop-rail--open)
+    .riichi-desktop-rail-button
+    svg {
+    display: block;
+  }
+}
+@media (min-width: 701px) and (max-width: 1099px) and (min-height: 521px) {
+  .riichi-stage-screen .riichi-seat--side {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 0;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card {
+    padding: 7px 2px;
+    flex-shrink: 0;
+    min-height: 0;
+    align-items: center;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card-main {
+    flex-direction: column;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-character-heading {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card-main strong {
+    font-size: 12px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-opponent-hand-slot {
+    height: clamp(10px, 1.65vh, 22px);
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-seat-card {
+    flex-direction: row;
+    align-items: center;
+  }
+  .riichi-stage-screen .riichi-self-clock {
+    width: 65%;
+  }
+  .riichi-stage-screen .riichi-table-seat-self {
+    container-type: inline-size;
+  }
+  .riichi-stage-screen .riichi-seat--self {
+    --hand-tile: min(6.25cqw, 43px);
+    padding: 0;
+  }
+  .riichi-stage-screen .riichi-self-play-row {
+    margin: 4px 0;
+    min-height: 60px;
+  }
+  .riichi-stage-screen .riichi-desktop-rail--open {
+    width: 282px;
+    flex: 0 0 282px;
+  }
+}
+@media (max-width: 700px) {
+  .riichi-rail-collapse {
+    display: none;
+  }
+  .riichi-stage-screen .riichi-seat--self .riichi-self-clock {
+    width: 78%;
+  }
+  .riichi-stage-screen .riichi-self-meta .riichi-seat-card-main strong {
+    font-size: 13px;
+  }
+  .riichi-stage-screen
+    .riichi-self-play-row:not(:has(.riichi-self-melds:not(:empty))) {
+    margin-top: 10px;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-character-heading {
+    display: flex;
+  }
+  .riichi-stage-screen
+    .riichi-seat--top
+    .riichi-character-heading
+    > div:last-child {
+    display: none;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-seat-card {
+    flex-direction: row;
+    align-items: center;
+    padding: 2px 6px;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-character-avatar {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    min-height: 28px;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-opponent-hand-slot {
+    width: min(4vw, 16px);
+  }
+}
+@media (max-width: 370px) {
+  .riichi-stage-screen .riichi-seat--top .riichi-character-heading {
+    display: none;
+  }
+}
+
+.riichi-stage-screen .riichi-seat--waiting .riichi-tile--disabled {
+  opacity: 0.93;
+  filter: none;
+}
+.riichi-touch-help {
+  display: none;
+}
+@media (pointer: coarse) {
+  .riichi-touch-help {
+    display: inline;
+  }
+  .riichi-click-help {
+    display: none;
+  }
+}
+@media (min-width: 701px) and (max-width: 1099px) {
+  .riichi-stage-screen .riichi-desktop-rail--open .riichi-desktop-rail-button {
+    flex: 1;
+    font-size: 13px;
+    padding: 2px;
+    white-space: nowrap;
+  }
+  .riichi-stage-screen
+    .riichi-desktop-rail--open
+    .riichi-desktop-rail-button
+    svg,
+  .riichi-stage-screen .riichi-header-actions [data-wallet-badge] {
+    display: none;
+  }
+  .riichi-stage-screen .riichi-app-header {
+    grid-template-columns: auto 1fr auto;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .riichi-stage-screen .riichi-header-round {
+    justify-content: center;
+  }
+  .riichi-stage-screen .riichi-header-round strong {
+    font-size: 15px;
+  }
+  .riichi-stage-screen .riichi-header-actions {
+    gap: 6px;
+  }
+}
+@media (min-width: 701px) and (max-height: 700px) {
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card-meta {
+    display: none;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card-main strong {
+    font-size: 11px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-character-heading > div {
+    display: none;
+  }
+  .riichi-stage-screen .riichi-self-play-row {
+    margin-block: 6px;
+  }
+}
+@media (min-width: 701px) and (max-height: 520px) {
+  .riichi-stage-screen .riichi-status-ribbon {
+    left: auto;
+    right: 12px;
+    transform: none;
+    height: 24px;
+    padding: 0 8px;
+    max-width: 30%;
+  }
+  .riichi-stage-screen .riichi-seat--top .riichi-seat-card {
+    min-height: 0;
+    padding: 2px 6px;
+  }
+  .riichi-stage-screen .riichi-table-seat-self {
+    container-type: inline-size;
+  }
+  .riichi-stage-screen .riichi-seat--self {
+    --hand-tile: min(6cqw, 27px);
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-card {
+    padding: 4px 0;
+  }
+  .riichi-stage-screen .riichi-selected-action-bar {
+    margin: 0 auto;
+  }
+}
