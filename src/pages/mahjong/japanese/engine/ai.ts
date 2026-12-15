@@ -33,8 +33,10 @@ import type {
 } from '../types';
 import {
   advancedStance,
+  type AttackOutlook,
   attackOutlook,
   estimateHandPoints,
+  nextWaitQuality,
   positionOutlook,
   suspectedFlushSuit,
 } from './aiStrategy';
@@ -190,7 +192,9 @@ function chooseStance(
   if (threat <= 0) return 'attack';
   const comeback = style?.comebackBias ?? 0;
   const score = state.scores[seat];
-  const maxOther = Math.max(...state.scores.filter((_, index) => index !== seat));
+  const maxOther = Math.max(
+    ...state.scores.filter((_, index) => index !== seat),
+  );
   const lead = score - maxOther;
   const effectiveDefense = Math.min(
     1,
@@ -230,9 +234,7 @@ function chooseStance(
       : 'attack';
   }
   if (bestShanten === 1) {
-    const threshold = style
-      ? 1.7 - effectiveDefense * 1.2 + valueSupport
-      : 1.2;
+    const threshold = style ? 1.7 - effectiveDefense * 1.2 + valueSupport : 1.2;
     return state.wall.length >= 24 && threat < threshold ? 'balanced' : 'fold';
   }
   if (style && effectiveDefense < 0.35 && threat < 1.25)
@@ -250,6 +252,8 @@ function pickDiscard(
   level: RiichiAiLevel,
   style?: CharacterStyle,
   rules: RiichiRuleConfig = DEFAULT_RIICHI_RULES,
+  waits?: ReadonlyMap<number, AttackOutlook>,
+  future?: ReadonlyMap<number, number>,
 ): number {
   const hand = state.hands[seat];
   const valueCtx = {
@@ -278,8 +282,16 @@ function pickDiscard(
     const edgeBonus = isYaochuu(tile) ? 0.5 : 0;
     // 强档全押时严格按向听 → 进张 → 打点排序；价值项有界，不越过一枚进张。
     const retainedValue = -value / (1 + Math.abs(value));
+    // 专家听牌时保留自摸机会的权重，主要比较能荣和的枚数、待牌种类和打点。
+    const ron = waits?.get(tile);
+    const quality = ron
+      ? ukeire * 2 +
+        ron.remaining * 8 +
+        ron.waitTypes * 2 +
+        Math.min(ron.points / 1000, 12) * (position?.needsValue ? 3 : 1)
+      : ukeire * 10 + Math.min(24, (future?.get(getBaseTile(tile)) ?? 0) * 3);
     const attackScore = isAdvanced(level)
-      ? -shanten * 10000 + ukeire * 10 + retainedValue + edgeBonus * 0.01
+      ? -shanten * 10000 + quality + retainedValue + edgeBonus * 0.01
       : efficiency - value * (level === 'beginner' ? 2.5 : 4) + edgeBonus;
     const danger =
       stance === 'attack' && level === 'beginner' && !style
@@ -504,19 +516,45 @@ export function decideAiTurn(
     return { type: 'discard', seat, tile: discardable[0] };
   }
 
-  const attackChoice = isAdvanced(level)
-    ? pickDiscard(
-        state,
-        seat,
-        discardable,
-        cands,
-        'attack',
-        visible,
-        level,
-        style,
-        rules,
-      )
-    : null;
+  // 每种实际舍牌只评估一次，攻守判断和最终出牌共用，不读取他家的暗牌。
+  const waits = new Map<number, AttackOutlook>();
+  if (level === 'expert' && bestShanten === 0) {
+    for (const tile of new Set(discardable)) {
+      if (cands.get(getBaseTile(tile))?.shanten !== 0) continue;
+      const after = removeTiles(hand, [tile]);
+      if (after)
+        waits.set(
+          tile,
+          attackOutlook(state, seat, after, 0, visible, rules, tile),
+        );
+    }
+  }
+  const future =
+    level === 'expert' && bestShanten === 1
+      ? nextWaitQuality(
+          state,
+          seat,
+          [...new Set(discardable.map(getBaseTile))].flatMap(
+            (base) => cands.get(base) ?? [],
+          ),
+          visible,
+        )
+      : undefined;
+  const choose = (tiles: readonly number[], stance: Stance) =>
+    pickDiscard(
+      state,
+      seat,
+      tiles,
+      cands,
+      stance,
+      visible,
+      level,
+      style,
+      rules,
+      waits,
+      future,
+    );
+  const attackChoice = isAdvanced(level) ? choose(discardable, 'attack') : null;
   const attackHand =
     attackChoice === null ? null : removeTiles(hand, [attackChoice]);
   const stance = attackHand
@@ -524,7 +562,8 @@ export function decideAiTurn(
         state,
         seat,
         bestShanten,
-        attackOutlook(state, seat, attackHand, bestShanten, visible, rules),
+        (attackChoice !== null ? waits.get(attackChoice) : undefined) ??
+          attackOutlook(state, seat, attackHand, bestShanten, visible, rules),
         totalThreat(state, seat, level),
         level === 'expert',
         style,
@@ -555,39 +594,24 @@ export function decideAiTurn(
     }
   }
 
+  const tile = choose(discardable, stance);
   if (opts.riichiDiscards.length > 0 && stance !== 'fold') {
-    const choice = pickDiscard(
-      state,
-      seat,
-      opts.riichiDiscards,
-      cands,
-      stance,
-      visible,
-      level,
-      style,
-      rules,
-    );
+    // 专家不会为了立直改打更危险的牌，也不锁死振听或已无余量的听口。
+    const choice =
+      level === 'expert' ? tile : choose(opts.riichiDiscards, stance);
     const hand13 = removeTiles(hand, [choice]);
-    const remaining = cands.get(getBaseTile(choice))?.ukeire ?? 0;
+    const remaining =
+      waits.get(choice)?.remaining ??
+      cands.get(getBaseTile(choice))?.ukeire ??
+      0;
     if (
       hand13 &&
+      opts.riichiDiscards.includes(choice) &&
       shouldDeclareRiichi(state, seat, hand13, remaining, level, style, rules)
     ) {
       return { type: 'riichi', seat, tile: choice };
     }
   }
-
-  const tile = pickDiscard(
-    state,
-    seat,
-    discardable,
-    cands,
-    stance,
-    visible,
-    level,
-    style,
-    rules,
-  );
   return { type: 'discard', seat, tile };
 }
 
@@ -632,6 +656,8 @@ function evaluateCall(
   meld: RiichiMeld,
   forbidden: number[],
   visible: VisibleCounts,
+  level: RiichiAiLevel,
+  rules: RiichiRuleConfig,
 ): { shanten: number; ukeire: number; points: number } | null {
   const rest = removeTiles(state.hands[seat], consumed);
   if (!rest) return null;
@@ -642,9 +668,27 @@ function evaluateCall(
     const discarded = rest.find((tile) => getBaseTile(tile) === candidate.base);
     if (discarded === undefined) return false;
     const hand = removeTiles(rest, [discarded]);
-    return (
-      hand !== null && callHasYaku(state, seat, hand, melds, candidate.shanten)
-    );
+    if (!hand) return false;
+    if (level === 'expert' && candidate.shanten === 0) {
+      const preview = {
+        ...state,
+        melds: state.melds.map((original, index) =>
+          index === seat ? melds : original,
+        ),
+        turnOptions: null,
+      };
+      const ron = attackOutlook(
+        preview,
+        seat,
+        hand,
+        0,
+        visible,
+        rules,
+        discarded,
+      );
+      return ron.remaining > 0;
+    }
+    return callHasYaku(state, seat, hand, melds, candidate.shanten);
   });
   if (cands.length === 0) return null;
   const best = cands.reduce((a, b) =>
@@ -768,6 +812,8 @@ export function decideAiClaim(
         meld,
         getKuikaeForbiddenBases(tile, null),
         visible,
+        level,
+        rules,
       );
       if (result) {
         plans.push({ response: { type: 'pon' }, ...result });
@@ -787,6 +833,8 @@ export function decideAiClaim(
       meld,
       getKuikaeForbiddenBases(tile, pair),
       visible,
+      level,
+      rules,
     );
     if (result) {
       plans.push({ response: { type: 'chi', tiles: pair }, ...result });

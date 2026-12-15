@@ -15,7 +15,6 @@ export const playMessages: Record<'zh' | 'en', Record<string, string>> = {
     'arcade.difficulty.2048.easy': '经典 4×4',
     'arcade.difficulty.2048.normal': '宽阔 5×5',
     'arcade.difficulty.2048.hard': '紧凑 3×3',
-    'play.focus': '下一局，试试新解法',
     'play.growth': '成长、委托与家庭动态',
     'play.memberFooter': '家庭成员模式 · 进度保存在家庭服务',
     'play.memberOfflineFooter': '成员离线模式 · 新成绩等待连接后确认',
@@ -27,14 +26,10 @@ export const playMessages: Record<'zh' | 'en', Record<string, string>> = {
     'play.curatedVariationDesc':
       '主线已通关，换一副可反复重试的起手，试试同一主题的新解法。',
     'play.trial.goal.tictactoe.hard': '对抗最强 AI，保持不败',
-    'play.focusDescription':
-      '一张桌、一个目标。从挑战出发，把每次复盘变成下一次进步。',
     'play.quickStart': '快速开桌',
     'play.continue': '接着上一局',
     'play.advanced': '对手、手感与桌布设置',
     'play.quickHint': '沿用当前对手和偏好，选好局长就能开始。',
-    'play.family': '和家人玩',
-    'play.arcade': '去街机角',
     'play.reviewPractice': '换个选择，亲手重打',
     'play.reviewPick': '选一张要打出的牌，从这一巡继续。',
     'play.reviewReturn': '返回关键决策',
@@ -106,7 +101,6 @@ export const playMessages: Record<'zh' | 'en', Record<string, string>> = {
     'arcade.difficulty.2048.easy': 'Classic 4×4',
     'arcade.difficulty.2048.normal': 'Roomy 5×5',
     'arcade.difficulty.2048.hard': 'Compact 3×3',
-    'play.focus': 'A new line for your next game',
     'play.growth': 'Growth, tasks & family activity',
     'play.memberFooter':
       'Family member · Progress saved to your household server',
@@ -121,15 +115,11 @@ export const playMessages: Record<'zh' | 'en', Record<string, string>> = {
       'Main stage cleared. Try a different, repeatable opening with the same tactical theme.',
     'play.trial.goal.tictactoe.hard':
       'Stay undefeated against the strongest AI',
-    'play.focusDescription':
-      'One table, one goal. Turn a challenge and its review into your next step forward.',
     'play.quickStart': 'Quick start',
     'play.continue': 'Continue your game',
     'play.advanced': 'Opponents, controls & table style',
     'play.quickHint':
       'Your current opponents and preferences are ready. Choose a match length and play.',
-    'play.family': 'Play with family',
-    'play.arcade': 'Visit the arcade',
     'play.reviewPractice': 'Try another choice',
     'play.reviewPick': 'Choose a tile to discard and continue from this turn.',
     'play.reviewReturn': 'Back to key decisions',

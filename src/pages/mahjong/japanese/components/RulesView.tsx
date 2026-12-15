@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useLocale } from '@/contexts/LocaleContext';
 import { MemberResumeSaves } from '@/components/household/MemberResumeSaves';
+import { usePlayerProfile } from '@/hooks/usePlayerProfile';
+import { updatePlayerProfile } from '@/lib/playerProfile';
 import { cn } from '@/lib/utils';
 import { RIICHI_THEMES, type RiichiThemeId } from '../constants';
 import type { OpponentSelection } from '../engine';
@@ -48,6 +50,7 @@ export function RulesView({
   onOpponentsChange,
 }: Props) {
   const { t } = useLocale();
+  const { riichiSettings } = usePlayerProfile();
   const [guideOpen, setGuideOpen] = useState(false);
   const guideTriggerRef = useRef<HTMLButtonElement>(null);
   const [importError, setImportError] = useState(false);
@@ -132,6 +135,21 @@ export function RulesView({
             </div>
           </fieldset>
 
+          <fieldset>
+            <legend>{t('riichi.settings.aiLevel')}</legend>
+            <div className="riichi-difficulty">
+              {(['beginner', 'standard', 'strong', 'expert'] as const).map((aiLevel) => (
+                <button key={aiLevel} type="button"
+                  aria-pressed={riichiSettings.aiLevel === aiLevel}
+                  onClick={() => updatePlayerProfile({ riichiSettings: { aiLevel } })}>
+                  {t(`riichi.settings.${aiLevel}`)}
+                </button>
+              ))}
+            </div>
+            <p className="riichi-difficulty-note" aria-live="polite">
+              {t(`riichi.coach.level.${riichiSettings.aiLevel}`)}
+            </p>
+          </fieldset>
           <button
             type="button"
             className="riichi-lobby-start"
@@ -155,7 +173,7 @@ export function RulesView({
             value={opponents}
             onChange={onOpponentsChange}
           />
-          <RiichiSettingsPanel />
+          <RiichiSettingsPanel hideDifficulty />
 
           <MemberResumeSaves />
           {(hasSaved || hasReplay) && (

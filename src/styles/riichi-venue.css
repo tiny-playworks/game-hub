@@ -444,22 +444,10 @@
   flex: 1;
   min-height: 0;
 }
-.riichi-desktop-panel-header {
-  min-height: 62px;
-  padding: 12px;
-}
-.riichi-desktop-panel-kicker {
-  display: none;
-}
-.riichi-desktop-panel-header h2 {
-  color: var(--foreground);
-  font-size: 20px;
-}
 .riichi-desktop-panel-body {
   color: var(--foreground);
   padding: 12px;
 }
-.riichi-desktop-panel-body [class*='riichi-training'],
 .riichi-desktop-panel-body [class*='riichi-panel'],
 .riichi-desktop-panel-body [class*='riichi-hint'] {
   --riichi-text: var(--foreground);

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Star } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ChevronDown, Clock3, Star } from 'lucide-react';
+import { GPT_BANNER_ASSETS } from '@/assets/gptAssets';
+import { PersonalBest } from '@/components/game/PersonalBest';
+import { categories } from '@/data/categories';
 import { useHousehold } from '@/contexts/HouseholdContext';
 import { useLocale } from '@/contexts/LocaleContext';
-import { games } from '@/data/games';
+import { type GameItem, games } from '@/data/games';
 import {
   LOCAL_RESUME_CHANGED,
   readLocalResume,
@@ -12,6 +14,21 @@ import {
   writeLocalResume,
 } from '@/lib/localResume';
 import { VenueGameGlyph } from './VenueGameGlyph';
+
+const featured = ['gomoku', '2048', 'doudizhu', 'tetris', 'chess'];
+const displayOrder = new Map(featured.map((id, index) => [id, index]));
+const catalog = games
+  .filter((game) => !game.comingSoon)
+  .sort(
+    (a, b) =>
+      (displayOrder.get(a.id) ?? featured.length) -
+      (displayOrder.get(b.id) ?? featured.length),
+  );
+
+const filters = [
+  ...['all', 'recent', 'favorite'].map((id) => ({ id, key: `library.${id}` })),
+  ...categories.map(({ id }) => ({ id, key: `category.${id}.name` })),
+];
 
 const SLOT = 'game-library';
 type Library = { schema: 1; favorites: string[]; recent: string[] };
@@ -73,14 +90,21 @@ export function PlayHistoryTracker() {
 }
 
 export function GameLibrary() {
-  const { currentMember } = useHousehold();
+  const { hash } = useLocation();
+  const { currentMember, isLoading } = useHousehold();
+  // Wait for the saved-game strip above the catalog to take its final height.
+  useLayoutEffect(() => {
+    if (!isLoading && hash === '#arcade-corner') {
+      document.getElementById('arcade-corner')?.scrollIntoView();
+    }
+  }, [hash, isLoading]);
   const owner = resumeOwner(currentMember?.id);
   return <LibraryPanel key={owner} owner={owner} />;
 }
 function LibraryPanel({ owner }: { owner: string }) {
   const { t } = useLocale();
   const [library, setLibrary] = useState(() => readLibrary(owner));
-  const [filter, setFilter] = useState('recent');
+  const [filter, setFilter] = useState('all');
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -92,42 +116,58 @@ function LibraryPanel({ owner }: { owner: string }) {
       window.removeEventListener('storage', refresh);
     };
   }, [owner]);
-  const selected = games.filter(
-    (g) =>
-      !g.comingSoon &&
-      (filter === 'all' ||
-        (filter === 'recent' ? library.recent : library.favorites).includes(
-          g.id,
-        )) &&
-      (!duration || (minutes[g.id] ?? 15) <= duration),
-  );
-  if (filter === 'recent')
+  const selected = catalog.filter((game) => {
+    if (duration && (minutes[game.id] ?? 15) > duration) return false;
+    if (filter === 'recent') return library.recent.includes(game.id);
+    if (filter === 'favorite') return library.favorites.includes(game.id);
+    return filter === 'all' || game.categoryId === filter;
+  });
+  if (filter === 'recent') {
     selected.sort(
       (a, b) => library.recent.indexOf(a.id) - library.recent.indexOf(b.id),
     );
+  }
+
+  function toggleFavorite(id: string) {
+    const latest = readLibrary(owner);
+    const favorites = latest.favorites.includes(id)
+      ? latest.favorites.filter((value) => value !== id)
+      : [...latest.favorites, id];
+    const next = { ...latest, favorites };
+    setFailed(!writeLocalResume(owner, SLOT, next));
+  }
+
   return (
-    <section className="my-5 space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{t('library.title')}</h2>
-        <Link className="text-sm text-primary" to="/short-challenges">
-          {t('short.title')} →
-        </Link>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {['recent', 'favorite', 'all'].map((value) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={filter === value ? 'default' : 'outline'}
-            onClick={() => setFilter(value)}
-          >
-            {t(`library.${value}`)}
-          </Button>
-        ))}
-        <label className="ml-auto text-xs text-muted-foreground">
-          {t('library.time')}{' '}
+    <section
+      id="arcade-corner"
+      className="library"
+      aria-labelledby="arcade-heading"
+    >
+      <div className="library-toolbar">
+        <h2 id="arcade-heading">
+          <span aria-hidden="true">✿</span>
+          {t('library.title')}
+        </h2>
+        <div
+          className="library-filters"
+          role="group"
+          aria-label={t('library.title')}
+        >
+          {filters.map(({ id, key }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => setFilter(id)}
+            >
+              {t(key)}
+            </button>
+          ))}
+        </div>
+        <label className="library-duration">
+          <Clock3 />
           <select
-            className="rounded-md border bg-background p-2 text-foreground"
+            aria-label={t('library.time')}
             value={duration}
             onChange={(e) => setDuration(Number(e.target.value))}
           >
@@ -139,13 +179,25 @@ function LibraryPanel({ owner }: { owner: string }) {
               </option>
             ))}
           </select>
+          <ChevronDown />
         </label>
       </div>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('notebook.failed')}
+        </p>
+      )}
       {selected.length === 0 ? (
-        <div className="text-sm text-muted-foreground">
-          {t('library.empty')}{' '}
+        <div className="library-empty" role="status">
+          {t(
+            filter === 'favorite' && !library.favorites.length
+              ? 'library.noFavorites'
+              : filter === 'recent' && !library.recent.length
+                ? 'library.noRecent'
+                : 'library.empty',
+          )}
           <button
-            className="text-primary underline"
+            type="button"
             onClick={() => {
               setFilter('all');
               setDuration(0);
@@ -155,64 +207,81 @@ function LibraryPanel({ owner }: { owner: string }) {
           </button>
         </div>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="library-grid">
           {selected.map((game) => (
-            <article
+            <GameCard
               key={game.id}
-              className="flex min-w-0 items-center gap-2 rounded-xl border p-2"
-            >
-              <Link
-                to={game.path}
-                className="flex min-w-0 flex-1 items-center gap-3"
-              >
-                <VenueGameGlyph
-                  gameId={game.id}
-                  className="h-12! w-12! shrink-0"
-                />
-                <div className="min-w-0">
-                  <h3 className="text-sm font-medium">
-                    {t(`game.${game.id}.name`)}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {t('library.about')} {minutes[game.id] ?? 15}{' '}
-                    {t('library.minutes')}
-                  </p>
-                </div>
-              </Link>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={`${t(library.favorites.includes(game.id) ? 'library.unfavorite' : 'library.save')} ${t(`game.${game.id}.name`)}`}
-                aria-pressed={library.favorites.includes(game.id)}
-                onClick={() => {
-                  const latest = readLibrary(owner);
-                  const favorites = latest.favorites.includes(game.id)
-                    ? latest.favorites.filter((id) => id !== game.id)
-                    : [...latest.favorites, game.id];
-                  const next = { ...latest, favorites };
-                  const ok = writeLocalResume(owner, SLOT, next);
-                  setFailed(!ok);
-                  if (ok) setLibrary(next);
-                }}
-              >
-                <Star
-                  className={
-                    library.favorites.includes(game.id)
-                      ? 'fill-primary text-primary'
-                      : ''
-                  }
-                />
-              </Button>
-            </article>
+              game={game}
+              favorite={library.favorites.includes(game.id)}
+              toggleFavorite={toggleFavorite}
+            />
           ))}
         </div>
       )}
-      {failed && (
-        <p role="alert" className="text-sm text-destructive">
-          {t('notebook.failed')}
-        </p>
-      )}
-      <p className="text-xs text-muted-foreground">{t('library.scope')}</p>
+      <div className="library-foot">
+        <p>{t('library.scope')}</p>
+        {categories.some(({ id }) => id === filter) && (
+          <Link to={`/category/${filter}`}>{t('lobby.viewCategory')} →</Link>
+        )}
+      </div>
     </section>
+  );
+}
+
+function GameCard({
+  game,
+  favorite,
+  toggleFavorite,
+}: {
+  game: GameItem;
+  favorite: boolean;
+  toggleFavorite: (id: string) => void;
+}) {
+  const { t } = useLocale();
+  const title = t(`game.${game.id}.name`);
+  return (
+    <article className="library-game">
+      <Link to={game.path} aria-describedby={`details-${game.id}`}>
+        <div className="library-cover">
+          {game.id === 'mahjong-japanese' ? (
+            <img src={GPT_BANNER_ASSETS.home} alt="" loading="lazy" />
+          ) : (
+            <VenueGameGlyph gameId={game.id} />
+          )}
+          <div
+            className="library-info"
+            id={`details-${game.id}`}
+            aria-hidden="true"
+          >
+            <p>{t(`game.${game.id}.description`)}</p>
+            <div>
+              <span
+                aria-label={`${t('lobby.difficulty')} ${game.difficulty}`}
+                role="img"
+              >
+                {'★'.repeat(game.difficulty)}
+              </span>
+              <PersonalBest gameId={game.id} />
+            </div>
+          </div>
+        </div>
+        <div className="library-caption">
+          <h3>{title}</h3>
+          <span>
+            <Clock3 />
+            {minutes[game.id] ?? 15} {t('library.minutes')}
+          </span>
+        </div>
+      </Link>
+      <button
+        type="button"
+        className="library-star"
+        aria-label={`${t(favorite ? 'library.unfavorite' : 'library.save')} ${title}`}
+        aria-pressed={favorite}
+        onClick={() => toggleFavorite(game.id)}
+      >
+        <Star fill={favorite ? 'currentColor' : 'none'} />
+      </button>
+    </article>
   );
 }

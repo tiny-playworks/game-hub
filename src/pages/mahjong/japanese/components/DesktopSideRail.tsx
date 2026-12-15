@@ -78,7 +78,8 @@ export function DesktopSideRail({
                 onClick={() => onPanelChange(selected ? null : id)}
                 aria-label={label}
                 aria-pressed={selected}
-                title={label}
+                title={id === 'hint' ? `${label} (H)` : label}
+                aria-keyshortcuts={id === 'hint' ? 'H' : undefined}
               >
                 <Icon aria-hidden="true" size={20} strokeWidth={1.8} />
                 <span>{label}</span>
@@ -93,25 +94,21 @@ export function DesktopSideRail({
             );
           },
         )}
+        {activePanel && (
+          <button
+            type="button"
+            className="riichi-rail-collapse"
+            onClick={() => onPanelChange(null)}
+            aria-label={t('riichi.rail.close')}
+            title={t('riichi.rail.close')}
+          >
+            <PanelRightClose aria-hidden="true" size={17} />
+          </button>
+        )}
       </nav>
 
       {activePanel && (
         <div className="riichi-desktop-panel">
-          <header className="riichi-desktop-panel-header">
-            <div>
-              <p className="riichi-desktop-panel-kicker">RIICHI TRAINING</p>
-              <h2>{t(`riichi.rail.${activePanel}`)}</h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onPanelChange(null)}
-              className="riichi-desktop-panel-close"
-              aria-label={t('riichi.rail.close')}
-              title={t('riichi.rail.close')}
-            >
-              <PanelRightClose aria-hidden="true" size={20} />
-            </button>
-          </header>
           <div className="riichi-desktop-panel-body">{content}</div>
         </div>
       )}

@@ -1,19 +1,14 @@
 import {
-  ArrowRight,
   CalendarCheck,
   Check,
   ChevronRight,
   Coins,
-  Gamepad2,
-  Play,
   ScrollText,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { GPT_BANNER_ASSETS } from '@/assets/gptAssets';
+import { LobbyEntrance } from '@/components/home/LobbyEntrance';
 import { CharacterPortraitSlot } from '@/components/characters/CharacterPortraitSlot';
-import { PersonalBest } from '@/components/game/PersonalBest';
-import { VenueGameGlyph } from '@/components/home/VenueGameGlyph';
 import { CuratedRotationPanel } from '@/components/home/CuratedRotationPanel';
 import { GameLibrary } from '@/components/home/GameLibrary';
 import { ContinueSavedGames } from '@/components/home/ContinueSavedGames';
@@ -24,8 +19,6 @@ import { TaskClaimButton } from '@/components/TaskClaimButton';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/contexts/LocaleContext';
 import { useOptionalHousehold } from '@/contexts/HouseholdContext';
-import { categories } from '@/data/categories';
-import { games } from '@/data/games';
 import { useCharacters } from '@/hooks/useCosmetics';
 import {
   checkinToday,
@@ -43,7 +36,6 @@ import {
 import { getPlayerProfile, updatePlayerProfile } from '@/lib/playerProfile';
 import { getRankedState } from '@/lib/ranked';
 import { resolveActiveTitle } from '@/lib/titles';
-import { cn } from '@/lib/utils';
 import { getWeeklyTaskState } from '@/lib/weeklyTasks';
 import {
   hasResumableMatch,
@@ -51,7 +43,7 @@ import {
 } from '@/pages/mahjong/japanese/store/riichiMatchStore';
 
 const Home = () => {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const household = useOptionalHousehold();
   const memberMode = Boolean(household?.currentMember);
   const isActive = useRiichiStore(
@@ -69,7 +61,6 @@ const Home = () => {
   const characters = useCharacters();
   const [expression, setExpression] = useState<CharacterExpression>('normal');
   const [feed, setFeed] = useState(() => getRecentGrowthFeed(3));
-  const [categoryId, setCategoryId] = useState('mini');
   const character = getCharacterById(characters.activeCharacterId);
   const signedToday = checkin.dateKey === getBeijingDateKey();
   const canResume =
@@ -97,66 +88,27 @@ const Home = () => {
   }, [refresh, household?.snapshot?.revision]);
 
   return (
-    <div className="venue-home lobby-page min-h-screen bg-background text-foreground">
-      <main className="mx-auto max-w-360 px-4 py-6 sm:px-8 sm:py-8">
-        <div className="venue-page-heading">
-          <div>
-            <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">
-              {t('lobby.title')}
-            </h1>
-          </div>
-          <p className="hidden text-sm text-muted-foreground sm:block">
-            {t('lobby.welcome')}
-          </p>
-        </div>
-        <section
-          className="play-focus-banner salon-hero-banner"
-          aria-labelledby="play-focus-title"
-        >
-          {GPT_BANNER_ASSETS.home && (
-            <img
-              src={GPT_BANNER_ASSETS.home}
-              alt=""
-              aria-hidden="true"
-              fetchPriority="high"
-              decoding="async"
-              className="salon-banner-media"
-            />
-          )}
-          <div className="salon-banner-copy">
-            <p className="play-eyebrow">RIICHI · ARCADE · FAMILY</p>
-            <h2 id="play-focus-title">{t('play.focus')}</h2>
-            <p>{t('play.focusDescription')}</p>
-          </div>
-          <div className="play-focus-actions salon-banner-actions">
-            <Button asChild size="lg">
-              <Link
-                to={
-                  canResume
-                    ? isActive
-                      ? '/game/mahjong-japanese'
-                      : '/game/mahjong-japanese?resume=1'
-                    : '/journey'
-                }
-              >
-                <Play className="size-4" />
-                {t(canResume ? 'play.continue' : 'journey.start')}
-              </Link>
-            </Button>
-            <Link to="/game/mahjong-japanese">
-              {t('play.quickStart')}
-              <ArrowRight className="size-3.5" />
-            </Link>
-            <a href="#arcade-corner">{t('play.arcade')}</a>
-            <Link to="/family">{t('play.family')}</Link>
-          </div>
-        </section>
+    <div
+      lang={locale}
+      className="venue-home lobby-page min-h-screen bg-background text-foreground"
+    >
+      <main>
+        <LobbyEntrance
+          resumePath={
+            canResume
+              ? isActive
+                ? '/game/mahjong-japanese'
+                : '/game/mahjong-japanese?resume=1'
+              : undefined
+          }
+        />
         <ContinueSavedGames />
         <GameLibrary />
         <CuratedRotationPanel />
         <section
           className="lobby-main-grid grid gap-5"
-          aria-label={t('lobby.title')}
+          id="ranked-table"
+          aria-label={t('lobby.path.rank')}
         >
           <article className="venue-companion felt-surface relative flex flex-col overflow-hidden text-paper">
             <Link
@@ -201,172 +153,7 @@ const Home = () => {
               </Link>
             </div>
           </article>
-          <div className="venue-modes flex min-w-0 flex-col gap-4">
-            <RankedLobbyCard />
-            <article className="venue-free felt-surface rounded-3xl border border-gold/30 p-5 text-paper">
-              <div className="flex items-center gap-3">
-                <div className="venue-free-icon flex size-11 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-paper/10">
-                  <Play className="size-5 text-gold" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-semibold">
-                    {t('lobby.freePlay')}
-                  </h2>
-                </div>
-              </div>
-              <div className="venue-free-actions mt-4 flex flex-wrap gap-2">
-                <p>{t('lobby.freeDescription')}</p>
-                <Button
-                  asChild
-                  className="flex-1 rounded-xl bg-gold text-[#24362a] hover:bg-gold/90"
-                >
-                  <Link to="/game/mahjong-japanese">
-                    {t('lobby.freePlay')}
-                    <ArrowRight className="size-4" />
-                  </Link>
-                </Button>
-                {canResume ? (
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="flex-1 rounded-xl border-paper/25 bg-transparent text-paper hover:bg-paper/10 hover:text-paper"
-                  >
-                    <Link
-                      to={
-                        isActive
-                          ? '/game/mahjong-japanese'
-                          : '/game/mahjong-japanese?resume=1'
-                      }
-                    >
-                      {t('lobby.resume')}
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
-            </article>
-            <article className="venue-free venue-journey felt-surface rounded-3xl border border-gold/30 p-5 text-paper">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="venue-free-icon flex size-11 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-paper/10">
-                    <ScrollText className="size-5 text-gold" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-semibold">
-                      {t('journey.title')}
-                    </h2>
-                    <p className="mt-1 text-xs leading-5 text-paper/70">
-                      {t('journey.lobbyDescription')}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="shrink-0 rounded-xl border-paper/25 bg-transparent text-paper hover:bg-paper/10 hover:text-paper"
-                >
-                  <Link to="/journey">
-                    {t('journey.enter')}
-                    <ArrowRight className="size-4" />
-                  </Link>
-                </Button>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section
-          id="arcade-corner"
-          className="venue-arcade mt-8"
-          aria-labelledby="arcade-heading"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <Gamepad2 className="size-5 text-wood" />
-              <h2 id="arcade-heading" className="text-xl font-semibold">
-                {t('lobby.arcade')}
-              </h2>
-              <span className="text-xs text-muted-foreground">
-                16 {t('lobby.games')}
-              </span>
-              <Link
-                to="/leaderboard"
-                className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-xs font-medium text-foreground hover:bg-gold/20"
-              >
-                {t('venue.nav.leaderboard')}
-                <ArrowRight className="size-3" />
-              </Link>
-            </div>
-            <div
-              role="tablist"
-              aria-label={t('lobby.arcade')}
-              className="flex gap-1 rounded-full border bg-card p-1"
-            >
-              {categories.map((category) => (
-                <button
-                  key={category.id}
-                  id={`arcade-tab-${category.id}`}
-                  type="button"
-                  role="tab"
-                  aria-controls="arcade-panel"
-                  aria-selected={categoryId === category.id}
-                  className={cn(
-                    'rounded-full px-4 py-1.5 text-xs transition',
-                    categoryId === category.id
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:bg-muted',
-                  )}
-                  onClick={() => setCategoryId(category.id)}
-                >
-                  {t(`category.${category.id}.name`)}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div
-            id="arcade-panel"
-            role="tabpanel"
-            aria-labelledby={`arcade-tab-${categoryId}`}
-            className="salon-arcade-wall mt-4 grid gap-4 pb-3"
-          >
-            {games
-              .filter((game) => game.categoryId === categoryId)
-              .map((game) => (
-                <Link
-                  key={game.id}
-                  to={game.path}
-                  className="venue-arcade-entry salon-arcade-card paper-texture group flex flex-col rounded-[22px] border border-wood/20 bg-card p-4 transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-md"
-                >
-                  <div className="salon-arcade-cover-frame">
-                    <VenueGameGlyph gameId={game.id} />
-                    <span
-                      role="img"
-                      aria-label={`${t('lobby.difficulty')} ${game.difficulty}`}
-                      className="venue-game-difficulty salon-arcade-stars"
-                    >
-                      {'★'.repeat(game.difficulty)}
-                    </span>
-                  </div>
-                  <div className="venue-arcade-copy">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3>{t(`game.${game.id}.name`)}</h3>
-                    </div>
-                    <p>{t(`game.${game.id}.description`)}</p>
-                    <PersonalBest gameId={game.id} />
-                    <span className="venue-game-link">
-                      {t('common.startGame')}{' '}
-                      <ArrowRight className="size-3.5" />
-                    </span>
-                  </div>
-                </Link>
-              ))}
-          </div>
-          <Link
-            to={`/category/${categoryId}`}
-            className="mt-2 inline-flex items-center gap-1 text-xs text-primary"
-          >
-            {t('lobby.viewCategory')}
-            <ArrowRight className="size-3.5" />
-          </Link>
+          <RankedLobbyCard />
         </section>
         <details className="play-growth-drawer">
           <summary>{t('play.growth')}</summary>

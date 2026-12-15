@@ -17,7 +17,7 @@ import type {
   SeatTurnOptions,
 } from '../types';
 import { evaluateSeatWin, isKokushiEvaluation } from './evaluate';
-import { getWaits, removeTiles, sameWaits, takeByBase } from './hand';
+import { furitenDiscards, getWaits, removeTiles, sameWaits, takeByBase } from './hand';
 import type { RiichiRuleConfig } from './rules';
 
 export const RIICHI_COST = 1000;
@@ -196,7 +196,7 @@ export function computeCallTurnOptions(
 export function isSeatFuriten(state: RiichiGameState, seat: number): boolean {
   return isRonForbiddenByFuriten({
     waitingTiles: getWaits(state.hands[seat], state.melds[seat]),
-    ownDiscards: state.discardPiles[seat],
+    ownDiscards: furitenDiscards(state, seat),
     state: state.furitenStates[seat],
   });
 }
@@ -213,7 +213,7 @@ export function canSeatRon(
   if (
     isRonForbiddenByFuriten({
       waitingTiles: waits,
-      ownDiscards: state.discardPiles[seat],
+      ownDiscards: furitenDiscards(state, seat),
       state: state.furitenStates[seat],
     })
   ) {

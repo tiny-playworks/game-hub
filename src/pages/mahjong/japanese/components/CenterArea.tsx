@@ -9,12 +9,14 @@ import { RiichiTile } from './Tile';
 
 type Props = {
   game: RiichiGameState;
+  decisionSeat?: number | null;
   highlightedBase?: number | null;
   isClaimableDiscard?: boolean;
 };
 
 export function CenterArea({
   game,
+  decisionSeat,
   highlightedBase = null,
   isClaimableDiscard = false,
 }: Props) {
@@ -84,7 +86,7 @@ export function CenterArea({
         );
       })}
 
-      <div className="riichi-center-console">
+      <div className="riichi-center-console" data-turn={decisionSeat}>
         <div className="riichi-center-round">
           <span>{t(`game.mahjong.winds.${game.roundWind}`)}</span>
           <strong>{game.roundNumber}</strong>
@@ -97,7 +99,14 @@ export function CenterArea({
             count: game.wall.length,
           })}
         </p>
-        <div className="riichi-center-indicators">
+        <div
+          className="riichi-center-indicators"
+          data-count={game.doraIndicators.length}
+          title={t('riichi.coach.indicator')}
+        >
+          <span className="riichi-indicator-label">
+            {t('riichi.coach.indicator')}
+          </span>
           {toTileKeyedItems(game.doraIndicators, 'center-dora').map(
             ({ tile, key }) => (
               <RiichiTile

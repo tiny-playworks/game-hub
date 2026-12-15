@@ -1855,44 +1855,6 @@ body {
     color-mix(in srgb, var(--riichi-border) 18%, transparent);
 }
 
-.riichi-desktop-panel-header {
-  min-height: 78px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 15px 18px;
-  border-bottom: 1px solid
-    color-mix(in srgb, var(--riichi-border) 18%, transparent);
-}
-
-.riichi-desktop-panel-kicker {
-  color: var(--riichi-accent);
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: 0.15em;
-}
-
-.riichi-desktop-panel-header h2 {
-  margin-top: 3px;
-  color: var(--riichi-text);
-  font-size: 15px;
-  font-weight: 780;
-}
-
-.riichi-desktop-panel-close {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  color: var(--riichi-text-muted);
-}
-
-.riichi-desktop-panel-close:hover {
-  color: var(--riichi-text);
-  background: rgba(255, 255, 255, 0.06);
-}
-
 .riichi-desktop-panel-body {
   min-height: 0;
   flex: 1;
@@ -3465,183 +3427,6 @@ body {
   justify-content: center;
 }
 
-.riichi-training-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.riichi-training-summary {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 16px 12px;
-  border: 1px solid color-mix(in srgb, var(--riichi-accent) 30%, transparent);
-  border-radius: 12px;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--riichi-accent) 10%, transparent),
-    transparent
-  );
-}
-
-.riichi-training-summary > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.riichi-training-summary > div + div {
-  padding-left: 12px;
-  border-left: 1px solid
-    color-mix(in srgb, var(--riichi-border) 25%, transparent);
-}
-
-.riichi-training-summary span,
-.riichi-training-choice-stats span {
-  color: var(--riichi-text-muted);
-  font-size: 11px;
-}
-
-.riichi-training-summary strong {
-  color: var(--riichi-accent);
-  font-size: 23px;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-
-.riichi-training-summary small {
-  margin-left: 4px;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.riichi-training-heading {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--riichi-text);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.riichi-training-note,
-.riichi-training-footnote {
-  color: var(--riichi-text-muted);
-  font-size: 11px;
-  line-height: 1.7;
-}
-
-.riichi-training-note {
-  margin-top: -6px;
-}
-
-.riichi-training-footnote {
-  padding-top: 12px;
-  border-top: 1px solid
-    color-mix(in srgb, var(--riichi-border) 20%, transparent);
-  font-size: 10px;
-}
-
-.riichi-training-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.riichi-training-choice {
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--riichi-border) 23%, transparent);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.riichi-training-choice--best {
-  border-color: color-mix(in srgb, var(--riichi-accent) 48%, transparent);
-  background: color-mix(in srgb, var(--riichi-accent) 5%, transparent);
-}
-
-.riichi-training-choice-top {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.riichi-training-preview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 5px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.riichi-training-preview:hover,
-.riichi-training-preview:focus-visible {
-  background: color-mix(in srgb, var(--riichi-accent) 12%, transparent);
-  outline: 1px solid var(--riichi-accent);
-}
-
-.riichi-training-preview > span:first-child {
-  color: var(--riichi-accent);
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.riichi-training-choice-stats {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.riichi-training-choice-stats strong {
-  color: var(--riichi-text);
-  font-size: 15px;
-}
-
-.riichi-training-risk {
-  font-size: 10px;
-  color: #d1decf;
-}
-
-.riichi-training-risk--medium {
-  color: #e6cb83;
-}
-.riichi-training-risk--high {
-  color: #f0a5ac;
-}
-
-.riichi-training-effective {
-  margin-top: 10px;
-  border-top: 1px solid
-    color-mix(in srgb, var(--riichi-border) 18%, transparent);
-}
-
-.riichi-training-effective summary {
-  min-height: 36px;
-  padding-top: 10px;
-  cursor: pointer;
-  color: var(--riichi-text-muted);
-  font-size: 11px;
-}
-
-.riichi-training-effective summary > span {
-  float: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.riichi-training-effective .riichi-wait-list {
-  padding-top: 6px;
-  gap: 8px;
-}
-
-.riichi-training-current {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 .riichi-replay-transport {
   padding: 14px 18px;
   border: 1px solid color-mix(in srgb, var(--riichi-border) 35%, transparent);
@@ -3945,13 +3730,6 @@ h3 {
   position: relative;
   isolation: isolate;
 }
-.lobby-page {
-  background-image: radial-gradient(
-    circle at 80% 0%,
-    color-mix(in oklch, var(--gold) 8%, transparent),
-    transparent 50%
-  );
-}
 .lobby-portrait-ring {
   box-shadow:
     0 0 0 24px oklch(0.75 0.09 85 / 0.035),
@@ -3973,19 +3751,6 @@ h3 {
   [data-slot='button']:not(:disabled):hover {
     transform: translateY(-1px);
     box-shadow: 0 4px 10px oklch(0.25 0.02 160 / 0.12);
-  }
-}
-@media (min-width: 1280px) {
-  .lobby-main-grid {
-    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.18fr) minmax(0, 0.96fr);
-  }
-}
-@media (min-width: 768px) and (max-width: 1279px) {
-  .lobby-main-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .lobby-main-grid > aside {
-    grid-column: 1 / -1;
   }
 }
 @keyframes coin-fly {

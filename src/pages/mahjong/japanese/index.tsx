@@ -18,9 +18,10 @@ import {
   getPlayerCharacterState,
 } from '@/lib/playerCharacters';
 import { markRecentMahjongPlayed } from '@/lib/recentMahjong';
-import type {
-  RiichiButtonSize,
-  RiichiTurnTimeLimit,
+import {
+  type RiichiButtonSize,
+  type RiichiTurnTimeLimit,
+  updatePlayerProfile,
 } from '@/lib/playerProfile';
 import {
   getDecisionTotalSeconds,
@@ -56,6 +57,7 @@ import {
   type OpponentSelection,
   type RiichiEvent,
   type RiichiSeatCharacters,
+  type RiichiSeatAiLevels,
   restoreMatch,
   toReplayFile,
 } from './engine';
@@ -91,6 +93,7 @@ import {
 import { useTileInteraction } from './useTileInteraction';
 import './characters.css';
 import './table-feedback.css';
+import './table-layout.css';
 
 export { getNextRound } from './helpers';
 
@@ -392,6 +395,22 @@ function HumanTurnTimer({
   );
 }
 
+function orderedHand(game: RiichiGameState, isMyTurn: boolean) {
+  const handItems = toTileKeyedItems(game.hands[0], 'self-hand');
+  let drawnIndex = -1;
+  if (isMyTurn && game.drawnTile != null) {
+    for (let index = handItems.length - 1; index >= 0; index--) {
+      if (handItems[index].tile === game.drawnTile) {
+        drawnIndex = index;
+        break;
+      }
+    }
+  }
+  const concealedItems = handItems.filter((_, index) => index !== drawnIndex);
+  const drawnItem = drawnIndex >= 0 ? handItems[drawnIndex] : null;
+  return { concealedItems, drawnItem };
+}
+
 type SelfSeatProps = {
   character: CharacterDef;
   moment?: CharacterMoment;
@@ -402,11 +421,12 @@ type SelfSeatProps = {
   actionState: RiichiActionState;
   actionHandlers: RiichiActionHandlers;
   highlightedBase: number | null;
-  onHighlight: (base: number | null) => void;
+  onHighlight: (tile: number | null) => void;
   dangerHint: boolean;
   turnTimeLimit: RiichiTurnTimeLimit;
   buttonSize: RiichiButtonSize;
   showTableHints: boolean;
+  singleClickDiscard: boolean;
   selectedKey: string | null;
   selectedTile: number | null;
   onSelectTile: (key: string, tile: number) => void;
@@ -432,6 +452,7 @@ function SelfSeat({
   turnTimeLimit,
   buttonSize,
   showTableHints,
+  singleClickDiscard,
   selectedKey,
   selectedTile,
   onSelectTile,
@@ -442,18 +463,7 @@ function SelfSeat({
   onTouchEnd,
 }: SelfSeatProps) {
   const { t } = useLocale();
-  const handItems = toTileKeyedItems(game.hands[0], 'self-hand');
-  let drawnIndex = -1;
-  if (actionState.isMyTurn && game.drawnTile != null) {
-    for (let index = handItems.length - 1; index >= 0; index--) {
-      if (handItems[index].tile === game.drawnTile) {
-        drawnIndex = index;
-        break;
-      }
-    }
-  }
-  const concealedItems = handItems.filter((_, index) => index !== drawnIndex);
-  const drawnItem = drawnIndex >= 0 ? handItems[drawnIndex] : null;
+  const { concealedItems, drawnItem } = orderedHand(game, actionState.isMyTurn);
   const seatWind = getSeatWind(game.roundWind, 0, game.dealer);
   const canDiscard = actionState.isMyTurn;
   const visible = visibleCountsFor(game, 0);
@@ -501,9 +511,9 @@ function SelfSeat({
             ? (e) => onTouchEnd?.(e, item.key, item.tile)
             : undefined
         }
-        onFocus={() => onHighlight(getBaseTile(item.tile))}
+        onFocus={() => onHighlight(item.tile)}
         onBlur={() => onHighlight(null)}
-        onPointerEnter={() => onHighlight(getBaseTile(item.tile))}
+        onPointerEnter={() => onHighlight(item.tile)}
         onPointerLeave={() => onHighlight(null)}
         highlighted={getBaseTile(item.tile) === highlightedBase}
         danger={danger}
@@ -517,6 +527,7 @@ function SelfSeat({
       className={cn(
         'riichi-seat riichi-seat--self',
         game.currentPlayer === 0 && 'riichi-seat--active',
+        !canDiscard && 'riichi-seat--waiting',
       )}
     >
       <RiichiActionPanel
@@ -618,12 +629,14 @@ function SelfSeat({
           )}
         </div>
       </div>
-      {canDiscard && showTableHints && (
+      {canDiscard && showTableHints && selectedTile === null && (
         <p className="riichi-self-instruction">
-          {t(
-            actionState.riichiSelecting
-              ? 'riichi.action.chooseRiichiDiscard'
-              : 'riichi.action.chooseDiscard',
+          {actionState.riichiSelecting ? t('riichi.action.chooseRiichiDiscard') : (
+            <>
+              {singleClickDiscard && <span className="riichi-click-help">{t('riichi.action.chooseDiscard')}</span>}
+              <span className={singleClickDiscard ? 'riichi-touch-help' : undefined}>{t('riichi.coach.tap')}</span>
+              <span className="riichi-key-help">{t('riichi.coach.keys')}</span>
+            </>
           )}
         </p>
       )}
@@ -633,6 +646,7 @@ function SelfSeat({
 
 type RiichiTableProps = {
   seatCharacters: RiichiSeatCharacters;
+  seatAiLevels: RiichiSeatAiLevels;
   playerCharacterId: string;
   moments: CharacterMoment[];
   game: RiichiGameState;
@@ -645,7 +659,9 @@ type RiichiTableProps = {
   buttonSize: RiichiButtonSize;
   highlightClaimTile: boolean;
   showTableHints: boolean;
+  singleClickDiscard: boolean;
   previewBase: number | null;
+  onHighlight: (tile: number | null) => void;
   selectedKey: string | null;
   selectedTile: number | null;
   onSelectTile: (key: string, tile: number) => void;
@@ -656,8 +672,29 @@ type RiichiTableProps = {
   onTouchEnd?: (e: React.TouchEvent, key: string, tile: number) => void;
 };
 
+function TableShortcuts() {
+  const { t } = useLocale();
+  const { riichiSettings } = usePlayerProfile();
+  return (
+    <div className="riichi-table-shortcuts">
+      {(['noCall', 'autoWin'] as const).map((key) => (
+        <button
+          type="button"
+          key={key}
+          aria-pressed={riichiSettings[key]}
+          onClick={() => updatePlayerProfile({ riichiSettings: { [key]: !riichiSettings[key] } })}
+        >
+          <span aria-hidden="true" />
+          {t(`riichi.settings.${key}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function RiichiTable({
   seatCharacters,
+  seatAiLevels,
   playerCharacterId,
   moments,
   game,
@@ -670,7 +707,9 @@ function RiichiTable({
   buttonSize,
   highlightClaimTile,
   showTableHints,
-  previewBase,
+  singleClickDiscard,
+  previewBase: highlightedBase,
+  onHighlight,
   selectedKey,
   selectedTile,
   onSelectTile,
@@ -680,8 +719,6 @@ function RiichiTable({
   onTouchMove,
   onTouchEnd,
 }: RiichiTableProps) {
-  const [hoveredBase, setHighlightedBase] = useState<number | null>(null);
-  const highlightedBase = hoveredBase ?? previewBase;
   const isClaimableDiscard =
     highlightClaimTile &&
     game.phase === 'claim' &&
@@ -699,6 +736,7 @@ function RiichiTable({
       timerLabel={formatMessage(locale, 'riichi.table.timeBank', {
         seconds: game.timeBanks[seat],
       })}
+      aiLevel={seatAiLevels[seat]}
       timerClassName=""
       isCurrentTurn={bag.decisionSeat === seat}
       highlightedBase={highlightedBase}
@@ -710,6 +748,7 @@ function RiichiTable({
   return (
     <div className="riichi-table-surface">
       <TableActionToast />
+      <TableShortcuts />
       {showTableHints && <NoviceControlsGuide />}
       <StatusPanel
         roundEnded={game.phase === 'end'}
@@ -732,6 +771,7 @@ function RiichiTable({
         <div className="riichi-table-seat-left">{opponent(3)}</div>
         <div className="riichi-table-center">
           <CenterArea
+            decisionSeat={bag.decisionSeat}
             game={game}
             highlightedBase={highlightedBase}
             isClaimableDiscard={isClaimableDiscard}
@@ -749,11 +789,12 @@ function RiichiTable({
             actionState={actionState}
             actionHandlers={actionHandlers}
             highlightedBase={highlightedBase}
-            onHighlight={setHighlightedBase}
+            onHighlight={onHighlight}
             dangerHint={dangerHint}
             turnTimeLimit={turnTimeLimit}
             buttonSize={buttonSize}
             showTableHints={showTableHints}
+            singleClickDiscard={singleClickDiscard}
             selectedKey={selectedKey}
             selectedTile={selectedTile}
             onSelectTile={onSelectTile}
@@ -891,7 +932,7 @@ const GameMahjongJapanese = () => {
   const game = match?.round ?? null;
   const [trainingPreview, setTrainingPreview] = useState<{
     key: string | null;
-    base: number | null;
+    tile: number | null;
   } | null>(null);
   const [riichiSelection, setRiichiSelection] = useState<string | null>(null);
   const [callConfirmation, setCallConfirmation] = useState<{
@@ -974,9 +1015,10 @@ const GameMahjongJapanese = () => {
     },
   };
 
-  const selfHandItems = game
-    ? toTileKeyedItems(game.hands[0], 'self-hand')
-    : [];
+  const layout = game ? orderedHand(game, actionState.isMyTurn) : null;
+  const selfHandItems = layout?.drawnItem
+    ? [...layout.concealedItems, layout.drawnItem]
+    : layout?.concealedItems ?? [];
 
   const {
     selectedKey,
@@ -1004,6 +1046,10 @@ const GameMahjongJapanese = () => {
     onCancelRiichi: () => setRiichiSelection(null),
     onPassClaim: actionHandlers.passClaim,
     onActionShortcut: (key) => {
+      if (key === 'h' && !isRanked) {
+        setActivePanel(activePanel === 'hint' ? null : 'hint');
+        return true;
+      }
       if (key === 'r' && actionState.canDeclareRiichi) {
         actionHandlers.doRiichi();
         return true;
@@ -1186,6 +1232,8 @@ const GameMahjongJapanese = () => {
 
   const roundProgressSummary = getCurrentRiichiRoundProgressSummary();
   const result = game.result;
+  const preview = (trainingPreview?.key === decisionKey ? trainingPreview.tile : null) ?? selectedTile;
+  const previewTile = (tile: number | null) => setTrainingPreview({ key: decisionKey, tile });
 
   return (
     <RiichiDesktopStage theme={theme}>
@@ -1220,6 +1268,7 @@ const GameMahjongJapanese = () => {
           <div className="riichi-table-zone">
             <RiichiTable
               seatCharacters={match.seatCharacters}
+              seatAiLevels={match.seatAiLevels}
               playerCharacterId={playerCharacterId}
               moments={moments}
               game={game}
@@ -1232,13 +1281,9 @@ const GameMahjongJapanese = () => {
               buttonSize={riichiSettings.buttonSize}
               highlightClaimTile={riichiSettings.highlightClaimTile}
               showTableHints={riichiSettings.showTableHints}
-              previewBase={
-                !isRanked &&
-                activePanel === 'hint' &&
-                trainingPreview?.key === decisionKey
-                  ? trainingPreview.base
-                  : null
-              }
+              singleClickDiscard={riichiSettings.singleClickDiscard}
+              previewBase={preview === null ? null : getBaseTile(preview)}
+              onHighlight={previewTile}
               selectedKey={selectedKey}
               selectedTile={selectedTile}
               onSelectTile={selectTile}
@@ -1261,9 +1306,8 @@ const GameMahjongJapanese = () => {
                 advice={trainingAdvice}
                 hint={tenpaiHint}
                 dangerEnabled={riichiSettings.dangerHint}
-                onPreview={(base) =>
-                  setTrainingPreview({ key: decisionKey, base })
-                }
+                previewTile={preview}
+                onPreview={previewTile}
               />
             }
             settlementContent={<SettlementPanel game={game} />}

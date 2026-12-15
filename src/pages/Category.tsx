@@ -94,7 +94,7 @@ const Category = () => {
                     {t('category.mode')}
                   </p>
                   <p className="mt-3 text-lg font-semibold text-foreground">
-                    {t('category.sideContent')}
+                    {t('library.title')}
                   </p>
                 </div>
                 <div className="premium-panel-soft rounded-[22px] p-4">

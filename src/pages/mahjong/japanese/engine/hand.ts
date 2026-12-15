@@ -1,7 +1,18 @@
 import { compareTiles, getBaseTile } from '@/lib/mahjongRiichi';
 import { tenpaiConcealedCount } from '@/lib/riichiTenpaiHelpers';
 import { computeWaitingTilesRiichi } from '@/lib/riichiWaitingTiles';
-import type { RiichiMeld } from '../types';
+import type { RiichiGameState, RiichiMeld } from '../types';
+
+/** 振听要计入被鸣走的舍牌。只用于集合判断，不作为有顺序的牌河。 */
+export function furitenDiscards(state: RiichiGameState, seat: number): number[] {
+  const discards = [...state.discardPiles[seat]];
+  for (const melds of state.melds) {
+    for (const meld of melds) {
+      if (meld.fromPlayer === seat && meld.calledTile != null) discards.push(meld.calledTile);
+    }
+  }
+  return discards;
+}
 
 export function sortHand(hand: number[]): number[] {
   return [...hand].sort(compareTiles);

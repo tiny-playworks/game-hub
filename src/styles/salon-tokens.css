@@ -39,7 +39,6 @@
 }
 
 /* 1. Washi Paper Ambient Canvas & Surface Texture */
-.lobby-page,
 .venue-category {
   background-color: var(--background);
   background-image:
@@ -66,7 +65,6 @@
     360px 360px;
 }
 
-.dark .lobby-page,
 .dark .venue-category {
   background-image:
     radial-gradient(
@@ -123,51 +121,7 @@
     320px 320px;
 }
 
-/* 2. Urushi Lacquer & Gold Top Navigation Beam */
-.venue-navigation {
-  background-color: #132432;
-  background-image:
-    linear-gradient(180deg, rgba(16, 31, 44, 0.9), rgba(23, 42, 58, 0.93)),
-    var(--salon-tex-lacquer);
-  background-size:
-    100% 100%,
-    320px 320px;
-  border-bottom: 1px solid rgba(211, 175, 102, 0.42);
-  box-shadow:
-    0 6px 22px rgba(9, 18, 27, 0.25),
-    inset 0 -1px 0 rgba(197, 72, 56, 0.22);
-}
-
-.venue-brand > span {
-  border: 1px solid rgba(211, 175, 102, 0.72);
-  box-shadow:
-    0 2px 0 #b89c67,
-    inset 0 0 0 2px rgba(197, 72, 56, 0.18);
-}
-
-.venue-nav-links {
-  scrollbar-width: none;
-}
-.venue-nav-links::-webkit-scrollbar {
-  display: none;
-}
-
-.venue-nav-links a {
-  position: relative;
-  letter-spacing: 0.04em;
-  transition:
-    color 180ms ease,
-    border-color 180ms ease;
-}
-
-.venue-nav-links a.active {
-  color: #f3c878;
-  border-bottom-color: var(--salon-vermilion);
-  font-weight: 600;
-}
-
-/* 3. Panoramic Salon Hero Banners (Home, Journey, Family, Leaderboard) */
-.salon-hero-banner,
+/* 3. Panoramic Salon Hero Banners (Journey, Family, Leaderboard) */
 .salon-page-banner {
   position: relative;
   overflow: hidden;
@@ -200,7 +154,6 @@
   pointer-events: none;
 }
 
-.salon-hero-banner::before,
 .salon-page-banner::before {
   content: '';
   position: absolute;
@@ -221,7 +174,6 @@
   pointer-events: none;
 }
 
-.salon-hero-banner::after,
 .salon-page-banner::after {
   content: '';
   position: absolute;
@@ -281,7 +233,7 @@
   background: #dfc07d !important;
 }
 
-/* 4. Companion Stage & Free/Journey Baize Cards */
+/* 4. Companion Stage & Ranked Play */
 .venue-companion {
   padding: 0;
   border: 1px solid rgba(211, 175, 102, 0.42);
@@ -350,117 +302,11 @@
   color: #ef856e;
 }
 
-.venue-home .venue-free.venue-journey {
-  border: 1px solid rgba(211, 175, 102, 0.38);
-  background-color: #152f3e;
-  background-image:
-    linear-gradient(125deg, rgba(18, 39, 52, 0.9), rgba(21, 47, 62, 0.84)),
-    var(--salon-tex-baize);
-  background-size:
-    100% 100%,
-    280px 280px;
-  color: #f5f2e9;
-  box-shadow: var(--salon-lacquer-shadow);
-}
-
-.venue-home .venue-free.venue-journey h2 {
-  color: #f5f2e9;
-}
-
-.venue-home .venue-free.venue-journey p {
-  color: rgba(245, 242, 233, 0.78);
-}
-
-.venue-home .venue-free.venue-journey [data-slot='button'] {
-  border-color: rgba(211, 175, 102, 0.55);
-  background: rgba(211, 175, 102, 0.16);
-  color: #f5f2e9;
-}
-.venue-home .venue-free.venue-journey [data-slot='button']:hover {
-  background: #d3af66;
-  color: #142534;
-}
-
 .venue-mode-tile {
   border: 1.5px solid var(--salon-ink);
   box-shadow:
     0 3px 0 var(--salon-gold),
     0 5px 10px rgba(23, 42, 58, 0.14);
-}
-
-/* 5. Home Salon Illustrated Arcade Card Wall (16 Games) */
-.venue-home .salon-arcade-wall {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  overflow: visible;
-}
-
-.venue-home .venue-arcade-entry.salon-arcade-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  padding: 12px;
-  gap: 12px;
-  border: 1px solid var(--salon-card-border);
-  border-radius: 18px;
-  transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 220ms ease,
-    box-shadow 220ms ease;
-}
-
-.venue-home .venue-arcade-entry.salon-arcade-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--salon-gold-bright);
-  box-shadow:
-    0 18px 34px -14px rgba(15, 30, 43, 0.24),
-    inset 0 0 0 1px rgba(211, 175, 102, 0.42);
-}
-
-.salon-arcade-cover-frame {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-radius: 12px;
-  border: 1px solid rgba(211, 175, 102, 0.45);
-  background: #142534;
-  box-shadow: inset 0 0 18px rgba(8, 16, 24, 0.45);
-}
-
-.venue-home .salon-arcade-cover-frame .venue-game-glyph {
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  border-radius: 0;
-  object-fit: cover;
-  box-shadow: none;
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.venue-home
-  .venue-arcade-entry.salon-arcade-card:hover
-  .salon-arcade-cover-frame
-  .venue-game-glyph {
-  transform: scale(1.04);
-}
-
-.salon-arcade-stars {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  border: 1px solid rgba(211, 175, 102, 0.45);
-  background: rgba(15, 30, 43, 0.82);
-  color: #f3c878 !important;
-  font-size: 10px !important;
-  letter-spacing: 0.08em;
-  backdrop-filter: blur(4px);
 }
 
 /* Default Medallion / Cover sizing outside Home card wall (Category, Leaderboard header, Family room card) */
@@ -561,33 +407,10 @@
   box-shadow: var(--salon-card-shadow);
 }
 
-/* Responsive Breakpoints for Desktop (1440x900) and Mobile (390x844) */
-@media (max-width: 1024px) {
-  .venue-home .salon-arcade-wall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 640px) {
-  .salon-page-banner,
-  .salon-hero-banner {
+  .salon-page-banner {
     padding: 20px 18px;
     border-radius: 18px;
-  }
-  .venue-home .salon-arcade-wall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .venue-home .venue-arcade-entry.salon-arcade-card {
-    padding: 10px;
-    gap: 8px;
-  }
-  .venue-home .venue-arcade-copy h3 {
-    font-size: 15px;
-  }
-  .venue-home .venue-arcade-copy > p {
-    font-size: 12px;
-    line-height: 1.5;
   }
 }
 

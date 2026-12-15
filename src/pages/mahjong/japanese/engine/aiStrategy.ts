@@ -6,11 +6,17 @@ import {
   isYaochuu,
 } from '@/lib/mahjongRiichi';
 import type { CharacterStyle } from '@/lib/playerCharacters';
+import { isSutehaiFuriten } from '@/lib/riichiFuriten';
 import { rankSeatsByScore, resolveRiichiMatchEnd } from '@/lib/riichiGameEnd';
-import { remainingOf, type VisibleCounts } from '@/lib/riichiShanten';
+import {
+  type DiscardCandidate,
+  evaluateDiscards,
+  remainingOf,
+  type VisibleCounts,
+} from '@/lib/riichiShanten';
 import type { RiichiGameState, RiichiMeld } from '../types';
 import { evaluateSeatWin } from './evaluate';
-import { getWaits } from './hand';
+import { furitenDiscards, getWaits } from './hand';
 import { DEFAULT_RIICHI_RULES, type RiichiRuleConfig } from './rules';
 
 /** 不读他家手牌。副露同色且牌河明显避开该色，才视为染手信号。 */
@@ -97,6 +103,64 @@ export function estimateHandPoints(
   return points * (seat === state.dealer ? 1.5 : 1);
 }
 
+/**
+ * 专家门清一向听时，对相近的舍牌再看一步。按进张余量加权，估算下巡
+ * 入听后的最佳待牌宽度。限制模拟分支，超出预算时整体退回原有牌效排序。
+ */
+export function nextWaitQuality(
+  state: RiichiGameState,
+  seat: number,
+  candidates: DiscardCandidate[],
+  visible: VisibleCounts,
+): Map<number, number> {
+  const result = new Map<number, number>();
+  const melds = state.melds[seat];
+  if (!isMenzhen(melds) || state.wall.length < 8 || state.scores[seat] < 1000)
+    return result;
+  const oneAway = candidates.filter((c) => c.shanten === 1 && c.ukeire > 0);
+  const max = Math.max(...oneAway.map((c) => c.ukeire));
+  const close = oneAway.filter((c) => c.ukeire >= max - 2);
+  if (
+    close.length < 2 ||
+    close.reduce((sum, c) => sum + c.effectiveTiles.length, 0) > 24
+  )
+    return result;
+
+  const own = furitenDiscards(state, seat);
+  for (const candidate of close) {
+    const after = [...state.hands[seat]];
+    const index = after.findIndex(
+      (tile) => getBaseTile(tile) === candidate.base,
+    );
+    if (index < 0) continue;
+    after.splice(index, 1);
+    let weighted = 0;
+    for (const draw of candidate.effectiveTiles) {
+      const copies = remainingOf(draw, visible);
+      if (!copies) continue;
+      const nextVisible = [...visible];
+      nextVisible[draw]++;
+      let best = 0;
+      for (const next of evaluateDiscards(
+        [...after, draw],
+        melds,
+        nextVisible,
+      )) {
+        if (next.shanten !== 0) continue;
+        const furiten = isSutehaiFuriten(next.effectiveTiles, [
+          ...own,
+          candidate.base,
+          next.base,
+        ]);
+        best = Math.max(best, next.ukeire * (furiten ? 0.25 : 1));
+      }
+      weighted += copies * best;
+    }
+    result.set(candidate.base, weighted / candidate.ukeire);
+  }
+  return result;
+}
+
 export interface AttackOutlook {
   points: number;
   waitTypes: number;
@@ -111,6 +175,7 @@ export function attackOutlook(
   shanten: number,
   visible: VisibleCounts,
   rules = DEFAULT_RIICHI_RULES,
+  discard?: number,
 ): AttackOutlook {
   if (shanten !== 0)
     return {
@@ -118,6 +183,14 @@ export function attackOutlook(
       waitTypes: 0,
       remaining: 0,
     };
+  const waits = getWaits(hand, state.melds[seat]);
+  // 任意一张待牌造成舍牌振听时，整组都无法荣和，包括刚准备打出的牌。
+  if (
+    discard !== undefined &&
+    isSutehaiFuriten(waits, [...furitenDiscards(state, seat), discard])
+  ) {
+    return { points: 0, waitTypes: 0, remaining: 0 };
+  }
   const preview = {
     ...state,
     hands: state.hands.map((original, index) =>
@@ -125,16 +198,18 @@ export function attackOutlook(
     ),
     riichiDeclared: state.riichiDeclared.map((original, index) =>
       index === seat
-        ? isMenzhen(state.melds[seat]) &&
-          state.scores[seat] >= 1000 &&
-          state.wall.length >= 4
+        ? discard !== undefined
+          ? Boolean(state.turnOptions?.riichiDiscards.includes(discard))
+          : isMenzhen(state.melds[seat]) &&
+            state.scores[seat] >= 1000 &&
+            state.wall.length >= 4
         : original,
     ),
   };
   let points = 0;
   let remaining = 0;
   let waitTypes = 0;
-  for (const winningTile of getWaits(hand, state.melds[seat])) {
+  for (const winningTile of waits) {
     const copies = remainingOf(getBaseTile(winningTile), visible);
     if (!copies) continue;
     const win = evaluateSeatWin({
@@ -224,13 +299,18 @@ export function advancedStance(
   const score = state.scores[seat];
   const otherScores = state.scores.filter((_, index) => index !== seat);
   const lead = score - Math.max(...otherScores);
-  if ((expert || comeback >= 0.7) && (position.leading || (comeback >= 0.7 && lead >= 6000))) {
+  if (
+    (expert || comeback >= 0.7) &&
+    (position.leading || (comeback >= 0.7 && lead >= 6000))
+  ) {
     if (shanten > 0 || attack.waitTypes < 2 || attack.points < 3900)
       return 'fold';
     return 'balanced';
   }
   const comebackRelief = comeback > 0 && lead <= -4000 ? comeback * 0.25 : 0;
-  const pressure = threat * Math.max(0.55, 0.85 + (style?.defenseBias ?? 0.5) * 0.3 - comebackRelief);
+  const pressure =
+    threat *
+    Math.max(0.55, 0.85 + (style?.defenseBias ?? 0.5) * 0.3 - comebackRelief);
   const mangan = seat === state.dealer ? 12000 : 8000;
   if (shanten >= 1) {
     if (attack.points < mangan || shanten >= 2 || state.wall.length < 16)

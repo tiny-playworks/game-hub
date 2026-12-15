@@ -173,12 +173,12 @@ export const GameShell = ({
       <header className="game-shell-header sticky top-0 z-30">
         <div className="game-shell-topbar">
           <Link
-            to="/"
+            to="/#arcade-corner"
             aria-label={t('common.backToList')}
             className="game-shell-back"
           >
             <ChevronLeft className="size-5" />
-            <span>{t('arcade.corner')}</span>
+            <span>{t('library.title')}</span>
           </Link>
 
           <div className="game-shell-heading">
