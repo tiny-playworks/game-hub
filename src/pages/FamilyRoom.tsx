@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Bot,
   CheckCircle2,
-  Clock,
   Crown,
   Play,
   Trophy,
@@ -14,7 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useOptionalHousehold } from '@/contexts/HouseholdContext';
 import { ConnectionNotice } from '@/components/household/ConnectionNotice';
-import { FamilyPlayerActions } from '@/components/riichi/FamilyPlayerActions';
+import { FamilyTable } from '@/components/riichi/FamilyTable';
 import { FamilyRiichiToast, FamilyWinCelebration } from '@/components/riichi/FamilyTablePresentation';
 import { useLocale } from '@/contexts/LocaleContext';
 import { useCosmetics } from '@/hooks/useCosmetics';
@@ -22,8 +21,6 @@ import { useFamilyPresentation } from '@/hooks/useFamilyPresentation';
 import { useRoomClient } from '@/lib/household/roomClient';
 import { formatMessage } from '@/lib/i18n';
 import { getCharacterById } from '@/lib/playerCharacters';
-import { MeldTiles } from '@/pages/mahjong/japanese/components/MeldTiles';
-import { RiichiTile, TileBack } from '@/pages/mahjong/japanese/components/Tile';
 import {
   usePlayerSeatView,
 } from '@/pages/mahjong/japanese/usePlayerSeatView';
@@ -78,7 +75,7 @@ export default function FamilyRoom() {
   } = roomClient;
   const presentation = useFamilyPresentation(view, connected, roomClient.presentationBaseline);
 
-  const { selfSeat, rightSeat, topSeat, leftSeat } = usePlayerSeatView(view);
+  const { selfSeat } = usePlayerSeatView(view);
   const isSpectator = view?.isSpectator === true;
 
   // 倒计时剩余秒数状态
@@ -433,83 +430,11 @@ export default function FamilyRoom() {
   }
 
   // 2. 对局中 / 终局结算界面
-  const round = view?.round;
-  const isMyTurn = !isSpectator && (selfSeat?.isCurrentTurn ?? false);
-
   return (
-    <div data-table-felt={equipped['table-felt']} className="family-riichi-table min-h-[calc(100dvh-6.25rem)] md:min-h-[calc(100dvh-4rem)] bg-[#0d1811] text-[#e8f2ea] flex flex-col justify-between p-2 md:p-6 select-none overflow-x-hidden">
-      {/* 顶部状态与倒计时 */}
-      <div className="family-table-status">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-2 md:px-3 rounded-xl bg-black/40 backdrop-blur border border-white/10 text-xs">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 md:gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate('/family')}
-            className="text-white/80 hover:text-white h-7 px-2 text-xs"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-            {t('family.room.back')}
-          </Button>
-          <span className="font-semibold text-emerald-400">
-            {formatMessage(locale, 'family.room.round', {
-              wind: windName(round?.roundWind ?? 0),
-              number: round?.roundNumber ?? 1,
-            })}
-          </span>
-          {room.cup && (
-            <span className="flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300 border border-amber-500/30">
-              <Trophy className="h-3 w-3" />
-              {formatMessage(locale, 'family.cup.cupBadge', {
-                current: room.cup.completedMatches + (isFinished ? 0 : 1),
-                total: room.cup.totalMatches,
-              })}
-            </span>
-          )}
-          {isSpectator && (
-            <span className="rounded-full border border-white/20 px-2 py-0.5 text-white/75">
-              {t('family.room.spectating')}
-            </span>
-          )}
-          <span className="hidden sm:inline text-white/60">{formatMessage(locale, 'family.room.honba', { count: round?.honba ?? 0 })}</span>
-          <span className="hidden sm:inline text-amber-300">
-            {formatMessage(locale, 'family.room.riichiPot', { points: round?.riichiPot ?? 0 })}
-          </span>
-          <span className="text-white/60">
-            {formatMessage(locale, 'family.room.wall', { count: round?.wallRemaining ?? 0 })}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 md:gap-3">
-          {/* 宝牌指示牌 */}
-          <div className="flex items-center gap-1">
-            <span className="text-white/60 mr-1">{t('family.room.dora')}</span>
-            {round?.doraIndicators.map((dora, i) => (
-              <div key={i} className="scale-75 origin-left inline-block">
-                <RiichiTile tile={dora} variant="indicator" />
-              </div>
-            ))}
-          </div>
-
-          {/* 思考限时倒计时 */}
-          {secondsRemaining !== null && (
-            <div
-              className={`flex items-center gap-1 font-mono font-bold px-2 py-0.5 rounded ${
-                secondsRemaining <= 5
-                  ? 'bg-rose-500/20 text-rose-400 animate-pulse'
-                  : 'bg-white/10 text-white'
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5" />
-              {secondsRemaining}s
-            </div>
-          )}
-        </div>
-      </div>
-      {view && presentation.riichi && <FamilyRiichiToast view={view} event={presentation.riichi} onComplete={presentation.finishRiichi} />}
-      </div>
-
-      <div className="max-w-4xl w-full mx-auto mt-2">
+    <div data-tile-back={equipped['tile-back']} data-table-felt={equipped['table-felt']} className="family-riichi-table">
+      {view ? <FamilyTable room={room} view={view} client={roomClient} seconds={secondsRemaining}
+        onBack={() => navigate('/family')} nameOf={seatName} windName={windName}>
+        {presentation.riichi && <FamilyRiichiToast view={view} event={presentation.riichi} onComplete={presentation.finishRiichi} />}
         <ConnectionNotice
           connected={connected}
           isAutoplay={selfSeat?.seat.isAutoplay}
@@ -521,151 +446,11 @@ export default function FamilyRoom() {
           onResumeGame={resumeGame}
         />
         {errorMessage ? <p role="alert" className="mt-2 text-center text-sm text-amber-200">{errorMessage}</p> : null}
-      </div>
+      </FamilyTable> : <div className="ft-loading">
+        <Button onClick={() => navigate('/family')}>{t('family.room.back')}</Button>
+        {errorMessage ?? t('family.room.connecting')}
+      </div>}
 
-      {/* 牌桌核心对战场区 */}
-      <div className="relative flex-1 my-2 md:my-4 flex flex-col justify-between max-w-4xl w-full mx-auto">
-        {/* 对家 (上方) */}
-        {topSeat && (
-          <div className="flex flex-col items-center gap-1">
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/50 border border-white/10 text-xs">
-              <span className="text-amber-400 font-bold">
-                {windName(topSeat.absSeat)}
-              </span>
-              <span className="font-medium">{seatName(topSeat.seat.identity)}</span>
-              <span className="text-white/60 font-mono">
-                {formatMessage(locale, 'family.room.points', { points: topSeat.seat.score })}
-              </span>
-              {topSeat.seat.isRiichi && (
-                <span className="bg-rose-500 text-white text-[10px] px-1.5 py-0.2 rounded font-bold">
-                  {t('family.room.riichi')}
-                </span>
-              )}
-            </div>
-
-            {/* 对家手牌 (暗牌背，隐私隔离) */}
-            <div className="family-room-opponent-hand flex items-center gap-0.5 justify-center">
-              {Array.from({ length: topSeat.seat.tileCount }).map((_, i) => (
-                <TileBack
-                  key={i}
-                  className="scale-75 origin-center"
-                  rotation={180}
-                />
-              ))}
-            </div>
-
-            {/* 对家牌河与副露 */}
-            <div className="flex items-center gap-1 mt-1">
-              <div className="flex flex-wrap gap-0.5 max-w-70 justify-center">
-                {topSeat.seat.discards.map((tile, i) => (
-                  <div key={i} className="scale-75 origin-center inline-block">
-                    <RiichiTile tile={tile} variant="river" />
-                  </div>
-                ))}
-              </div>
-              {topSeat.seat.melds.map((meld, i) => (
-                <div key={i} className="scale-75 inline-block">
-                  <MeldTiles meld={meld} seat={topSeat.absSeat} />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* 左右两侧对手 */}
-        <div className="flex items-center justify-between w-full px-2 my-auto">
-          {/* 上家 (左侧) */}
-          {leftSeat && (
-            <div className="flex flex-col items-start gap-1 max-w-50">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 border border-white/10 text-xs">
-                <span className="text-amber-400 font-bold">
-                  {windName(leftSeat.absSeat)}
-                </span>
-                <span className="font-medium truncate max-w-17.5">
-                  {seatName(leftSeat.seat.identity)}
-                </span>
-                <span className="text-white/60 font-mono">
-                  {leftSeat.seat.score}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-0.5 max-w-35">
-                {leftSeat.seat.discards.slice(-8).map((tile, i) => (
-                  <div key={i} className="scale-65 origin-left inline-block">
-                    <RiichiTile tile={tile} variant="river" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 牌桌中央：轮次指示 */}
-          <div className="text-center p-3 rounded-2xl bg-black/40 border border-white/10 backdrop-blur space-y-1">
-            <span className="text-xs text-white/50 block">{t('family.room.currentTurn')}</span>
-            <span className="text-sm font-bold text-emerald-400">
-              {isMyTurn
-                ? t('family.room.yourTurn')
-                : formatMessage(locale, 'family.room.waitForSeat', { number: (view?.round.currentPlayer ?? 0) + 1 })}
-            </span>
-          </div>
-
-          {/* 下家 (右侧) */}
-          {rightSeat && (
-            <div className="flex flex-col items-end gap-1 max-w-50">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 border border-white/10 text-xs">
-                <span className="text-amber-400 font-bold">
-                  {windName(rightSeat.absSeat)}
-                </span>
-                <span className="font-medium truncate max-w-17.5">
-                  {seatName(rightSeat.seat.identity)}
-                </span>
-                <span className="text-white/60 font-mono">
-                  {rightSeat.seat.score}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-0.5 max-w-35 justify-end">
-                {rightSeat.seat.discards.slice(-8).map((tile, i) => (
-                  <div key={i} className="scale-65 origin-right inline-block">
-                    <RiichiTile tile={tile} variant="river" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* 自家 (下方本人视角) */}
-        {selfSeat && (
-          <div className="flex flex-col items-center gap-2 mt-auto">
-            {/* 牌河与副露 */}
-            <div className="flex items-center gap-3">
-              <div className="flex flex-wrap gap-0.5 max-w-[320px] justify-center bg-black/20 p-1.5 rounded-xl border border-white/5">
-                {selfSeat.seat.discards.map((tile, i) => (
-                  <div key={i} className="scale-85 origin-center inline-block">
-                    <RiichiTile tile={tile} variant="river" />
-                  </div>
-                ))}
-              </div>
-
-              {selfSeat.seat.melds.map((meld, i) => (
-                <div key={i} className="scale-85 inline-block">
-                  <MeldTiles meld={meld} seat={selfSeat.absSeat} />
-                </div>
-              ))}
-            </div>
-
-            {view && <FamilyPlayerActions
-              view={view}
-              client={roomClient}
-              secondsRemaining={secondsRemaining}
-              name={seatName(selfSeat.seat.identity)}
-              wind={windName(selfSeat.absSeat)}
-            />}
-
-          </div>
-        )}
-      </div>
-
-      {/* 局结算或终局结算弹窗 */}
       {view?.result && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div
@@ -718,7 +503,7 @@ export default function FamilyRoom() {
                     <div className="text-center">
                       <span className="text-sm text-white/70">{t('family.room.winningSeat')}</span>
                       <span className="text-lg font-bold text-amber-400 ml-2">
-                        {formatMessage(locale, 'family.room.windSeat', { wind: windName(win.winner) })} (
+                        {formatMessage(locale, 'family.room.windSeat', { wind: windName((win.winner - view.seats.findIndex(s => s.isDealer) + 4) % 4) })} (
                         {view.seats[win.winner] ? seatName(view.seats[win.winner].identity) : ''})
                       </span>
                     </div>

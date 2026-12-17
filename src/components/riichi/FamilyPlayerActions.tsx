@@ -14,12 +14,11 @@ import './riichi-events.css';
 type Client = ReturnType<typeof useRoomClient>;
 type Choice = { id: string; label: string; tiles: Array<{ tile: number; called?: boolean }>; run: () => Promise<boolean>; confirm?: boolean };
 
-export function FamilyPlayerActions({ view, client, secondsRemaining, name, wind }: {
+export function FamilyPlayerActions({ view, client, secondsRemaining, onMatch }: {
   view: PlayerViewSnapshot;
   client: Client;
   secondsRemaining: number | null;
-  name: string;
-  wind: string;
+  onMatch: (base: number | null) => void;
 }) {
   const { t, locale } = useLocale();
   const { riichiSettings } = usePlayerProfile();
@@ -51,10 +50,11 @@ export function FamilyPlayerActions({ view, client, secondsRemaining, name, wind
   });
 
   useEffect(() => {
+    onMatch(null);
     setConfirmedChoice(null);
     setRiichiKey(null);
     cancelSelection();
-  }, [decisionKey, enabled, client.error, cancelSelection]);
+  }, [decisionKey, enabled, client.error, cancelSelection, onMatch]);
 
   const choices: Choice[] = [];
   if (claim?.chi && view.round.claimTile) {
@@ -95,13 +95,9 @@ export function FamilyPlayerActions({ view, client, secondsRemaining, name, wind
 
   return (
     <section className="family-player-actions" aria-label={t('riichi.action.available')}>
-      <div className="family-player-heading">
-        <span><b>{wind}</b> {name}</span>
-        <span>{formatMessage(locale, 'family.room.points', { points: self.score })}</span>
-        {self.isRiichi && <strong>{t('family.room.riichi')}</strong>}
-      </div>
       {!view.isSpectator && (
         <div className="family-action-buttons" aria-busy={client.commandPending}>
+          {claim && view.round.claimTile && <span className="ft-call"><RiichiTile variant="indicator" tile={view.round.claimTile.tile} /></span>}
           {turn?.tsumo && <Button disabled={!enabled} onClick={() => void client.declareTsumo()}>{t('family.room.tsumo')}</Button>}
           {claim?.ron && <Button disabled={!enabled} onClick={() => void client.declareRon()}>{t('family.room.ron')}</Button>}
           {turn && turn.riichiDiscards.length > 0 && !self.isRiichi && (
@@ -136,6 +132,8 @@ export function FamilyPlayerActions({ view, client, secondsRemaining, name, wind
         {view.isSpectator ? Array.from({ length: self.tileCount }, (_, index) => <TileBack key={index} />) : handItems.map(({ key, tile }) => {
           const allowed = canDiscard && discardable.includes(tile);
           return <RiichiTile key={key} tile={tile} tileKey={key} variant="hand"
+            onPointerEnter={() => onMatch(getBaseTile(tile))} onPointerLeave={() => onMatch(null)}
+            onFocus={() => onMatch(getBaseTile(tile))} onBlur={() => onMatch(null)}
             selected={enabled && selectedKey === key} highlighted={riichiSelecting && allowed}
             state={allowed ? 'normal' : 'disabled'}
             onClick={() => selectTile(key, tile, 'click')}
