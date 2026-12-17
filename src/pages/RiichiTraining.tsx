@@ -1,3 +1,6 @@
+import { ChoiceFeedback, CoachPosition } from '@/components/profile/CoachCard';
+import { loadCoach, type CoachItem } from '@/lib/riichiCoach';
+import { eligibleDecisions } from '@/lib/riichiTrainingOverview';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
@@ -75,6 +78,12 @@ export default function RiichiTraining() {
       </div>
     );
   const owner = resumeOwner(currentMember?.id);
+  if (
+    params.get('practice') === 'coach' &&
+    mode !== 'member-offline' &&
+    (mode === 'guest-local' || currentMember)
+  )
+    return <DailyCoach key={owner} memberId={currentMember?.id} />;
   if (params.get('practice') === 'starter')
     return (
       <StarterPractice
@@ -109,11 +118,122 @@ export default function RiichiTraining() {
   );
 }
 
+function DailyCoach({ memberId }: { memberId?: string }) {
+  const { locale, t } = useLocale();
+  const zh = locale === 'zh';
+  const [plan, setPlan] = useState<Awaited<ReturnType<typeof loadCoach>>>();
+  const [failed, setFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [index, setIndex] = useState(0);
+  const [matched, setMatched] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setFailed(false);
+    void loadCoach(memberId, controller.signal, (p) => {
+      if (!controller.signal.aborted) setProgress(p);
+    })
+      .then((result) => {
+        if (!controller.signal.aborted) setPlan(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [memberId, refresh]);
+  const items = plan?.items ?? [];
+  const item = items[index];
+  if (item)
+    return (
+      <RiichiTrainingSession
+        key={index}
+        matchId={item.detail.summary.matchId}
+        questionId={item.problem.id}
+        coach={{
+          item,
+          index,
+          total: items.length,
+          next: (correct) => {
+            if (correct) setMatched((n) => n + 1);
+            setIndex((n) => n + 1);
+          },
+        }}
+      />
+    );
+  const due = readTrainingNotebook(resumeOwner(memberId))
+    .notes.filter((n) => n.source === 'replay' && n.attempts.length)
+    .sort((a, b) => a.dueAt - b.dueAt)[0];
+  return (
+    <main className="container mx-auto max-w-2xl px-4 py-10">
+      <section className="coach-banner" role="status">
+        <div className="coach-caption">
+          {zh ? '日麻私教 · 今日训练' : 'Riichi coach · Daily practice'}
+        </div>
+        {failed ? (
+          <>
+            <p>{t('riichi.review.error')}</p>
+            <Button onClick={() => setRefresh((v) => v + 1)}>
+              {t('recovery.retry')}
+            </Button>
+          </>
+        ) : !plan ? (
+          <p>
+            {t('riichi.review.computing')} {progress.done}/{progress.total}
+          </p>
+        ) : items.length ? (
+          <>
+            <h3>{t('riichi.training.session.complete')}</h3>
+            <p>
+              {zh ? '与 AI 建议一致' : 'Agreed with AI'} · {matched}/
+              {items.length} · {Math.round((matched / items.length) * 100)}%
+            </p>
+            <small>{t('riichi.training.session.reference')}</small>
+          </>
+        ) : (
+          <>
+            <h3>{zh ? '今天没有待练题' : 'No exercises due'}</h3>
+            <Link
+              to="/game/mahjong-japanese"
+              className="w-fit rounded-lg px-4 py-2"
+            >
+              {t('challenge.startMatch')}
+            </Link>
+          </>
+        )}
+        {plan && due && (
+          <p>
+            {zh ? '下次复习' : 'Next review'} ·{' '}
+            {new Date(due.dueAt).toLocaleDateString(locale)}
+          </p>
+        )}
+        {!!plan?.skipped && (
+          <small>
+            {zh
+              ? '已跳过缺失或无法确认手动操作的牌谱'
+              : 'Skipped unavailable or unverified replays'}{' '}
+            · {plan.skipped}
+          </small>
+        )}
+        <Link className="w-fit rounded-lg px-4 py-2" to="/replays/training">
+          {t('riichi.training.center.title')}
+        </Link>
+      </section>
+    </main>
+  );
+}
+
 function RiichiTrainingSession({
   matchId,
   category,
   questionId,
+  coach,
 }: {
+  coach?: {
+    item: CoachItem;
+    index: number;
+    total: number;
+    next: (correct: boolean) => void;
+  };
   matchId: string;
   category?: TrainingCategory;
   questionId: string | null;
@@ -176,11 +296,9 @@ function RiichiTrainingSession({
         setBranchError(false);
         setReviewProgress(0);
 
-        const detail = await fetchReplayDetail(
-          matchId,
-          isMember,
-          controller.signal,
-        );
+        const detail =
+          coach?.item.detail ??
+          (await fetchReplayDetail(matchId, isMember, controller.signal));
         if (cancelled) return;
         if (!detail) {
           if (!cancelled) {
@@ -190,20 +308,25 @@ function RiichiTrainingSession({
           return;
         }
 
-        const r = await buildMatchReview(detail.file, {
-          viewerSeat: detail.summary.viewerSeat,
-          signal: controller.signal,
-          onProgress: (progress) => {
-            if (!cancelled) setReviewProgress(progress);
-          },
-        });
+        const r =
+          coach?.item.review ??
+          (await buildMatchReview(detail.file, {
+            viewerSeat: detail.summary.viewerSeat,
+            signal: controller.signal,
+            onProgress: (progress) => {
+              if (!cancelled) setReviewProgress(progress);
+            },
+          }));
 
         if (cancelled) return;
         setReplayFile(detail.file);
         setReplaySummary(detail.summary);
         setReview(r);
 
-        const extracted = extractTrainingProblems(r, detail.file).filter(
+        const extracted = eligibleDecisions(
+          extractTrainingProblems(r, detail.file),
+          detail,
+        ).filter(
           (problem) =>
             (!category || problem.category === category) &&
             (!questionId || problem.id === questionId),
@@ -226,7 +349,7 @@ function RiichiTrainingSession({
       cancelled = true;
       controller.abort();
     };
-  }, [matchId, category, questionId, isMember, loadAttempt]);
+  }, [matchId, category, questionId, isMember, loadAttempt, coach?.item]);
 
   if (loading) {
     return (
@@ -253,6 +376,7 @@ function RiichiTrainingSession({
         run={activeBranch}
         onExit={() => {
           setActiveBranch(null);
+          if (coach) return;
           setSelectedTile(null);
           setDeclaredRiichi(false);
           setSubmitted(false);
@@ -408,6 +532,9 @@ function RiichiTrainingSession({
   }
 
   const problem = problems[currentIndex];
+  const options = review?.frames[problem.frameIndex]?.round.turnOptions;
+  const canRiichi =
+    selectedTile !== null && !!options?.riichiDiscards.includes(selectedTile);
   const noteQuestion: PracticeQuestion = {
     id: `replay:${matchId}:${problem.id}`,
     source: 'replay',
@@ -452,6 +579,7 @@ function RiichiTrainingSession({
 
   const handleTileSelect = (tile: number) => {
     if (submitted) return;
+    if (!options?.riichiDiscards.includes(tile)) setDeclaredRiichi(false);
     setSelectedTile(tile);
     setBranchError(false);
   };
@@ -491,6 +619,10 @@ function RiichiTrainingSession({
   };
 
   const handleNext = () => {
+    if (coach) {
+      coach.next(!!evalResult?.isRecommended);
+      return;
+    }
     if (currentIndex < problems.length - 1) {
       setCurrentIndex((prev) => prev + 1);
       setSelectedTile(null);
@@ -516,10 +648,20 @@ function RiichiTrainingSession({
         </Button>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-            {currentIndex + 1} / {problems.length}
+            {coach && (locale === 'zh' ? '今日训练 · ' : 'Daily practice · ')}
+            {(coach?.index ?? currentIndex) + 1} /{' '}
+            {coach?.total ?? problems.length}
           </span>
           <span className="inline-flex items-center rounded-full border bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-            {t(`riichi.review.kind.${problem.category}`)}
+            {coach && !submitted
+              ? coach.item.due
+                ? locale === 'zh'
+                  ? '到期复习'
+                  : 'Review'
+                : locale === 'zh'
+                  ? '新题'
+                  : 'New'
+              : t(`riichi.review.kind.${problem.category}`)}
           </span>
         </div>
       </div>
@@ -567,6 +709,24 @@ function RiichiTrainingSession({
         </CardHeader>
 
         <CardContent className="space-y-6">
+          {coach && (
+            <>
+              <small>
+                {coach.item.detail.summary.source === 'family'
+                  ? locale === 'zh'
+                    ? '家庭桌 · 本人手动出牌'
+                    : 'Family · manual decision'
+                  : locale === 'zh'
+                    ? '单机牌谱'
+                    : 'Solo replay'}{' '}
+                ·{' '}
+                {new Date(
+                  coach.item.detail.summary.createdAt,
+                ).toLocaleDateString(locale)}
+              </small>
+              <CoachPosition item={coach.item} />
+            </>
+          )}
           {/* 牌面提问 */}
           <div className="space-y-3">
             <p className="text-sm font-medium">{t('riichi.training.prompt')}</p>
@@ -577,6 +737,11 @@ function RiichiTrainingSession({
                   key={`${tile}-${idx}`}
                   tile={tile}
                   variant="hand"
+                  state={
+                    options && !options.discardable.includes(tile)
+                      ? 'disabled'
+                      : 'normal'
+                  }
                   selected={selectedTile === tile}
                   onClick={() => handleTileSelect(tile)}
                 />
@@ -590,7 +755,7 @@ function RiichiTrainingSession({
               type="checkbox"
               id="riichi-check"
               checked={declaredRiichi}
-              disabled={submitted}
+              disabled={submitted || !canRiichi}
               onChange={(e) => setDeclaredRiichi(e.target.checked)}
               className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             />
@@ -603,6 +768,13 @@ function RiichiTrainingSession({
           </div>
 
           {/* 提交后反馈与解析 */}
+          {submitted && coach && selectedTile !== null && (
+            <ChoiceFeedback
+              item={coach.item}
+              tile={selectedTile}
+              riichi={declaredRiichi}
+            />
+          )}
           {submitted && evalResult && (
             <div className="space-y-4 pt-2 border-t">
               <div
@@ -625,131 +797,138 @@ function RiichiTrainingSession({
                         : 'riichi.branch.eval.alternative',
                     )}
                   </p>
-                  <p className="text-xs leading-relaxed">
-                    {t(evalResult.explanationKey)}
-                  </p>
+                  {!coach && (
+                    <p className="text-xs leading-relaxed">
+                      {t(evalResult.explanationKey)}
+                    </p>
+                  )}
                 </div>
               </div>
 
               {/* 决策对比 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-lg border p-3 space-y-1.5 bg-muted/30">
-                  <span className="text-muted-foreground">
-                    {t('riichi.review.recommended')}:
-                  </span>
-                  <div className="flex items-center gap-2 mt-1">
-                    <RiichiTile
-                      tile={problem.recommendedTile}
-                      variant="river"
-                    />
-                    <span className="font-semibold text-sm">
-                      {getTileLabel(problem.recommendedTile)}
+              {!coach && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-lg border p-3 space-y-1.5 bg-muted/30">
+                    <span className="text-muted-foreground">
+                      {t('riichi.review.recommended')}:
                     </span>
-                    {problem.recommendedRiichi && (
-                      <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                        {t('riichi.branch.riichi')}
+                    <div className="flex items-center gap-2 mt-1">
+                      <RiichiTile
+                        tile={problem.recommendedTile}
+                        variant="river"
+                      />
+                      <span className="font-semibold text-sm">
+                        {getTileLabel(problem.recommendedTile)}
                       </span>
-                    )}
+                      {problem.recommendedRiichi && (
+                        <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                          {t('riichi.branch.riichi')}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="rounded-lg border p-3 space-y-1.5 bg-muted/30">
-                  <span className="text-muted-foreground">
-                    {t('riichi.branch.actualAction')}:
-                  </span>
-                  <div className="flex items-center gap-2 mt-1">
-                    <RiichiTile tile={problem.playedTile} variant="river" />
-                    <span className="font-semibold text-sm">
-                      {getTileLabel(problem.playedTile)}
+                  <div className="rounded-lg border p-3 space-y-1.5 bg-muted/30">
+                    <span className="text-muted-foreground">
+                      {t('riichi.branch.actualAction')}:
                     </span>
-                    {problem.playerRiichi && (
-                      <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                        {t('riichi.branch.riichi')}
+                    <div className="flex items-center gap-2 mt-1">
+                      <RiichiTile tile={problem.playedTile} variant="river" />
+                      <span className="font-semibold text-sm">
+                        {getTileLabel(problem.playedTile)}
                       </span>
-                    )}
+                      {problem.playerRiichi && (
+                        <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                          {t('riichi.branch.riichi')}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 
-          <section className="space-y-3 rounded-xl border bg-muted/20 p-4">
-            <div className="flex items-center gap-2 font-semibold">
-              <GitBranch className="h-4 w-4 text-primary" />
-              <h3>{t('riichi.branch.title')}</h3>
-            </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t('riichi.branch.intro')}
-            </p>
-            <p className="text-xs font-medium text-primary">
-              {t('riichi.branch.noReward')}
-            </p>
-            {branchAvailability?.available ? (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    onClick={handleStartBranch}
-                    disabled={!branchChoiceLegal}
-                  >
-                    <GitBranch className="mr-1.5 h-4 w-4" />
-                    {t('riichi.branch.start')}
-                  </Button>
-                  {hasAlternative(branchAvailability.node) && (
+          {submitted && (
+            <section className="space-y-3 rounded-xl border bg-muted/20 p-4">
+              <div className="flex items-center gap-2 font-semibold">
+                <GitBranch className="h-4 w-4 text-primary" />
+                <h3>{t('riichi.branch.title')}</h3>
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {t('riichi.branch.intro')}
+              </p>
+              <p className="text-xs font-medium text-primary">
+                {t('riichi.branch.noReward')}
+              </p>
+              {branchAvailability?.available ? (
+                <>
+                  <div className="flex flex-wrap gap-2">
                     <Button
-                      className="parallel-entry"
-                      onClick={() => setParallelOpen(true)}
+                      onClick={handleStartBranch}
+                      disabled={!branchChoiceLegal}
                     >
-                      <GitBranch size={15} />
-                      {t('parallel.title')}
+                      <GitBranch className="mr-1.5 h-4 w-4" />
+                      {t('riichi.branch.start')}
                     </Button>
-                  )}
-                </div>
-                {parallelOpen && (
-                  <ParallelReview
-                    nodes={[branchAvailability.node]}
-                    initialIndex={0}
-                    initialChoice={
-                      selectedTile === null
-                        ? undefined
-                        : { tile: selectedTile, riichi: declaredRiichi }
-                    }
-                    onClose={() => setParallelOpen(false)}
-                    onReplay={(index) => {
-                      setParallelOpen(false);
-                      setActiveReplayFrame(index);
-                    }}
-                  />
-                )}
-                {!branchChoiceLegal && (
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      selectedTile === null
-                        ? 'riichi.branch.chooseTile'
-                        : 'riichi.branch.legalChoice',
+                    {hasAlternative(branchAvailability.node) && (
+                      <Button
+                        className="parallel-entry"
+                        onClick={() => setParallelOpen(true)}
+                      >
+                        <GitBranch size={15} />
+                        {t('parallel.title')}
+                      </Button>
                     )}
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  branchAvailability?.reasonKey ??
-                    'riichi.branch.unavailable.incomplete',
-                )}
-              </p>
-            )}
-            {branchError && (
-              <p role="alert" className="text-sm text-destructive">
-                {t('riichi.branch.startError')}
-              </p>
-            )}
-          </section>
+                  </div>
+                  {parallelOpen && (
+                    <ParallelReview
+                      nodes={[branchAvailability.node]}
+                      initialIndex={0}
+                      initialChoice={
+                        selectedTile === null
+                          ? undefined
+                          : { tile: selectedTile, riichi: declaredRiichi }
+                      }
+                      onClose={() => setParallelOpen(false)}
+                      onReplay={(index) => {
+                        setParallelOpen(false);
+                        setActiveReplayFrame(index);
+                      }}
+                    />
+                  )}
+                  {!branchChoiceLegal && (
+                    <p className="text-xs text-muted-foreground">
+                      {t(
+                        selectedTile === null
+                          ? 'riichi.branch.chooseTile'
+                          : 'riichi.branch.legalChoice',
+                      )}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    branchAvailability?.reasonKey ??
+                      'riichi.branch.unavailable.incomplete',
+                  )}
+                </p>
+              )}
+              {branchError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t('riichi.branch.startError')}
+                </p>
+              )}
+            </section>
+          )}
         </CardContent>
 
         <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <Button
             variant="outline"
             size="sm"
+            disabled={!submitted}
             onClick={() => setActiveReplayFrame(problem.frameIndex)}
             className="text-xs"
           >
@@ -768,7 +947,8 @@ function RiichiTrainingSession({
               </Button>
             ) : (
               <Button size="sm" disabled={saveFailed} onClick={handleNext}>
-                {currentIndex < problems.length - 1 ? (
+                {(coach?.index ?? currentIndex) <
+                (coach?.total ?? problems.length) - 1 ? (
                   <>
                     {t('riichi.training.next')}
                     <ChevronRight className="ml-1 h-4 w-4" />

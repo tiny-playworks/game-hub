@@ -1,0 +1,96 @@
+.coach-banner {
+  background:
+    radial-gradient(ellipse at 90% 0%, #28584e, transparent 60%), #102e32;
+  color: #faf5e7;
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 26px);
+  display: grid;
+  gap: 10px;
+  line-height: 1.55;
+}
+.coach-caption,
+.coach-metrics,
+.coach-feedback > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.coach-caption {
+  color: #edce91;
+  font-weight: 600;
+  font-size: 14px;
+}
+.coach-caption span {
+  margin-left: auto;
+  font-weight: 400;
+}
+.coach-banner h3 {
+  font:
+    700 23px/1.3 Georgia,
+    serif;
+}
+.coach-banner small {
+  color: #c7dbd8;
+  font-size: 12px;
+}
+.coach-metrics {
+  margin: 4px 0;
+  border-block: 1px solid #f0e3b92e;
+  padding: 14px 0;
+  gap: 16px;
+}
+.coach-metrics > div {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 140px;
+}
+.coach-metrics strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.coach-banner a {
+  background: #fae5af;
+  color: #163834;
+  font-weight: 700;
+}
+.coach-banner a:hover {
+  background: #fff5db;
+}
+.coach-position {
+  padding: 14px;
+  border-radius: 14px;
+  background: #112d36;
+  color: #f3f1de;
+  font-size: 14px;
+}
+.coach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.coach-grid small {
+  display: block;
+  margin-bottom: 5px;
+  color: #ddcea6;
+}
+.coach-position .riichi-tile,
+.coach-position .riichi-tile-back {
+  --riichi-tile-width: 22px;
+  --riichi-tile-height: 31px;
+}
+.coach-feedback > div {
+  padding: 9px 0;
+  border-bottom: 1px solid #b5996850;
+  font-size: 14px;
+}
+.coach-feedback strong {
+  min-width: 5em;
+}
+.coach-feedback p {
+  margin-top: 14px;
+  line-height: 1.7;
+  font-size: 14px;
+}

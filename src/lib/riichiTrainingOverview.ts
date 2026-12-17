@@ -1,5 +1,6 @@
 import type {
   ReplayArchiveSummary,
+  ReplayArchiveDetail,
   TrainingCategory,
 } from '../../shared/contracts/replay';
 import { buildMatchReview } from './riichiMatchReview';
@@ -10,7 +11,24 @@ import {
   type TrainingOverviewSummary,
 } from './riichiTraining';
 
-const CACHE_PREFIX = 'game-hub-training-overview-v2:';
+const CACHE_PREFIX = 'game-hub-training-overview-v4:';
+export function eligibleDecisions<T extends { frameIndex: number }>(
+  decisions: T[],
+  detail: ReplayArchiveDetail,
+): T[] {
+  const family = detail.summary.source === 'family';
+  const manual = new Set(detail.file.manualFrames ?? []);
+  return decisions.filter(({ frameIndex }) => {
+    const event = detail.file.events[frameIndex];
+    return (
+      (!family || manual.has(frameIndex)) &&
+      (event?.type === 'discard' || event?.type === 'riichi') &&
+      !event.timeout &&
+      event.seat === detail.summary.viewerSeat
+    );
+  });
+}
+
 interface AnalyzedReplay {
   summary: ReplayArchiveSummary;
   reasons: TrainingCategory[];
@@ -70,13 +88,18 @@ export async function loadTrainingOverview(options: {
       // Network/auth failures need an explicit retry, not a misleading empty summary.
       const detail = await fetchReplayDetail(item.matchId, isMember, signal);
       signal.throwIfAborted();
-      if (detail) {
+      if (
+        detail &&
+        (item.source !== 'family' || detail.file.manualFrames?.length)
+      ) {
         try {
           const review = await buildMatchReview(detail.file, {
             viewerSeat: detail.summary.viewerSeat,
             signal,
           });
-          reasons = review.decisions.map((decision) => decision.reason);
+          reasons = eligibleDecisions(review.decisions, detail).map(
+            (decision) => decision.reason,
+          );
           saveCachedReasons(key, reasons);
         } catch {
           signal.throwIfAborted();

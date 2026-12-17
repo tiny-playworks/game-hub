@@ -169,7 +169,8 @@ export async function buildMatchReview(
       if (
         decision.comparable &&
         getBaseTile(decision.played) !== getBaseTile(decision.recommended) &&
-        (decision.shantenDifference > 0 || decision.ukeireDifference >= 4)
+        (decision.shantenDifference > 0 ||
+          (decision.shantenDifference === 0 && decision.ukeireDifference >= 4))
       )
         candidates.set(index, decision);
       if (

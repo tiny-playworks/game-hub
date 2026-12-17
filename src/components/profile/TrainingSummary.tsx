@@ -1,3 +1,5 @@
+import { CoachCard } from './CoachCard';
+import { resumeOwner } from '@/lib/localResume';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowRight, BookOpen, RefreshCw } from 'lucide-react';
@@ -190,6 +192,7 @@ function TrainingSummaryContent({
         )}
         {status === 'ready' && summary && data && (
           <>
+            <CoachCard data={data} owner={resumeOwner(currentMember?.id)} />
             {data.skipped > 0 && (
               <p role="status" className="text-xs text-muted-foreground">
                 {formatMessage(locale, 'riichi.training.center.skipped', {

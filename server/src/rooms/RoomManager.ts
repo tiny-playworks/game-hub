@@ -752,6 +752,9 @@ export class RoomManager {
       return { accepted: false, code: 'ILLEGAL_MOVE', revision: room.summary.revision };
     }
 
+    if (riichiEvent.type === 'discard' || riichiEvent.type === 'riichi') {
+      step.match.manualFrames = [...(room.match.manualFrames ?? []), room.match.events.length];
+    }
     room.match = step.match;
     this.recordPresentation(room, step.effects);
     room.executedCommandIds.add(command.commandId);
@@ -1109,7 +1112,7 @@ export class RoomManager {
 
       // 归档整场终局牌谱供参赛成员回放（总纲 4.5 & P15）
       const replayFile = toReplayFile(match);
-      const replayJson = JSON.stringify(replayFile);
+
       for (const seat of room.summary.seats) {
         if (seat.type === 'human') {
           const placement = ranking.indexOf(seat.seatIndex) + 1;
@@ -1123,7 +1126,13 @@ export class RoomManager {
             ranking: placement,
             finalScore,
             matchLength,
-            replayJson,
+            replayJson: JSON.stringify({
+              ...replayFile,
+              manualFrames: (match.manualFrames ?? []).filter(index => {
+                const event = match.events[index];
+                return (event?.type === 'discard' || event?.type === 'riichi') && event.seat === seat.seatIndex;
+              }),
+            }),
           });
         }
       }

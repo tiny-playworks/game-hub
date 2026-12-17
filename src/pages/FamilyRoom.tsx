@@ -579,6 +579,11 @@ export default function FamilyRoom() {
                 <p className="text-xs text-white/60">{t('play.rematchHint')}</p>
                 {errorMessage ? <p role="alert" className="text-xs text-amber-300">{errorMessage}</p> : null}
                 <div className="family-rematch-actions">
+                {!isSpectator && selfSeat && (
+                  <Button variant="secondary" onClick={() => navigate('/replays/training?practice=coach')}>
+                    {locale === 'zh' ? '赛后训练' : 'Post-game practice'}
+                  </Button>
+                )}
                 {isHost ? <Button disabled={rematching || !connected} onClick={async () => { setRematching(true); try { await rematch(); } finally { setRematching(false); } }}>{t(rematching ? 'play.saving' : 'play.rematch')}</Button> : null}
                 <Button
                   onClick={() => navigate('/family')}

@@ -320,7 +320,7 @@ describe('P12 家庭真人牌桌服务端测试', () => {
   });
 
   it('支持指令幂等防重与合法出牌流转', async () => {
-    const { app, cookieA, cookieB } = createTestContext();
+    const { app, roomManager, cookieA, cookieB } = createTestContext();
 
     const createRes = await app.inject({
       method: 'POST',
@@ -377,6 +377,8 @@ describe('P12 家庭真人牌桌服务端测试', () => {
       payload: { tile: tileToDiscard },
     };
 
+    const match = roomManager.getRoomInstance(roomId)!.match!;
+    const frame = match.events.length;
     // A 打出牌
     const cmdRes = await app.inject({
       method: 'POST',
@@ -396,6 +398,7 @@ describe('P12 家庭真人牌桌服务端测试', () => {
     });
     expect(dupRes.statusCode).toBe(200);
     expect(dupRes.json().accepted).toBe(true);
+    expect(roomManager.getRoomInstance(roomId)!.match!.manualFrames).toEqual([frame]);
   });
 
   it('多家荣和按赢家顺序发布两个公开演出事件，省略重复宣告和暗牌', () => {
@@ -445,6 +448,13 @@ describe('P12 家庭真人牌桌服务端测试', () => {
     const instance = roomManager.getRoomInstance(room.id)!;
     expect(instance).toBeTruthy();
 
+    // 仅归档本席手动动作，最后一张模拟托管出牌。
+    instance.match!.events = [
+      { type: 'discard', seat: 0, tile: 1 },
+      { type: 'riichi', seat: 1, tile: 2 },
+      { type: 'discard', seat: 0, tile: 3 },
+    ];
+    instance.match!.manualFrames = [0, 1];
     // 模拟终局状态
     instance.match!.status = 'matchEnd';
     instance.match!.matchEnd = {
@@ -459,6 +469,13 @@ describe('P12 家庭真人牌桌服务端测试', () => {
         expectedRevision: 1, type: 'discard', payload: { tile: 0 } }, memberId, deviceId);
     }
     (roomManager as unknown as TestRoomManagerHooks).settleMatchEnd(instance);
+
+    const archived = (id: string) => {
+      const row = db.prepare('SELECT replay_json FROM riichi_replays WHERE member_id = ?').get(id);
+      return JSON.parse(String(row?.replay_json)).manualFrames;
+    };
+    expect(archived(memberA)).toEqual([0]);
+    expect(archived(memberB)).toEqual([1]);
 
     // 验证家庭成员档案：A 和 B 的钱包均得到结算发放
     const rowA = db.prepare('SELECT * FROM members WHERE id = ?').get(memberA) as unknown as MemberRow;

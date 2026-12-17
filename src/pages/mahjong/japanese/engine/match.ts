@@ -67,6 +67,8 @@ export interface RiichiMatchState {
   matchEnd: RiichiMatchEnd | null;
   /** 每次状态推进 +1；定时回调据此判断自己是否过期 */
   turn: number;
+  /** Family matches only. Event indices accepted directly from player commands. */
+  manualFrames?: number[];
   events: RiichiEvent[];
   /** 当前局开局快照，用于局内回退重放 */
   roundStart: {
@@ -418,6 +420,8 @@ export interface RiichiReplayFile {
   /** 缺省表示 P2 之前的回放，恢复为澪 / 凛 / 空。 */
   seatCharacters?: RiichiSeatCharacters;
   seatAiLevels?: Partial<RiichiSeatAiLevels>;
+  /** Family matches only. Event indices accepted directly from player commands. */
+  manualFrames?: number[];
   events: RiichiEvent[];
 }
 

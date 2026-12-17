@@ -202,6 +202,10 @@ export async function fetchReplayDetail(
     });
     if (!res.ok) {
       if (res.status === 404) return null;
+      if (res.status === 403) {
+        const error = await res.json().catch(() => null);
+        if (error?.code === 'FORBIDDEN_ONGOING_ROOM') return null;
+      }
       throw new Error(`Failed to load replay: ${res.statusText}`);
     }
     return (await res.json()) as ReplayArchiveDetail;
