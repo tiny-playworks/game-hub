@@ -3,15 +3,20 @@ import { tenpaiConcealedCount } from '@/lib/riichiTenpaiHelpers';
 import { computeWaitingTilesRiichi } from '@/lib/riichiWaitingTiles';
 import type { RiichiGameState, RiichiMeld } from '../types';
 
-/** 振听要计入被鸣走的舍牌。只用于集合判断，不作为有顺序的牌河。 */
-export function furitenDiscards(state: RiichiGameState, seat: number): number[] {
-  const discards = [...state.discardPiles[seat]];
+/** 只用于集合判断，不作为有顺序的牌河。 */
+export function calledDiscards(state: RiichiGameState, seat: number): number[] {
+  const discards: number[] = [];
   for (const melds of state.melds) {
     for (const meld of melds) {
       if (meld.fromPlayer === seat && meld.calledTile != null) discards.push(meld.calledTile);
     }
   }
   return discards;
+}
+
+/** 振听和防守读牌都必须计入被鸣走的舍牌。 */
+export function furitenDiscards(state: RiichiGameState, seat: number): number[] {
+  return [...state.discardPiles[seat], ...calledDiscards(state, seat)];
 }
 
 export function sortHand(hand: number[]): number[] {

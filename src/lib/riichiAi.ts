@@ -13,6 +13,8 @@ import type { CharacterStyle } from './playerCharacters';
 /** 一名对手的可观察信息 */
 export interface OpponentView {
   discards: number[];
+  /** 已被他家吃碰杠的舍牌，不参与早巡和宣言牌的下标计算。 */
+  calledAway?: number[];
   /** 立直宣言后全场打出且该家未荣和的牌（同巡 / 立直后现物） */
   safeAfterRiichi: number[];
   riichi: boolean;
@@ -24,6 +26,7 @@ export interface OpponentView {
 function isGenbutsu(base: number, opp: OpponentView): boolean {
   return (
     opp.discards.some((t) => getBaseTile(t) === base) ||
+    opp.calledAway?.some((t) => getBaseTile(t) === base) ||
     opp.safeAfterRiichi.some((t) => getBaseTile(t) === base)
   );
 }
@@ -34,7 +37,8 @@ function sujiState(base: number, opp: OpponentView): 'full' | 'half' | 'none' {
   const has = (n: number) =>
     n >= 0 &&
     n <= 8 &&
-    opp.discards.some((t) => getBaseTile(t) === suitStart + n);
+    (opp.discards.some((t) => getBaseTile(t) === suitStart + n) ||
+      opp.calledAway?.some((t) => getBaseTile(t) === suitStart + n));
   const low = num - 3;
   const high = num + 3;
   const needLow = low >= 0;

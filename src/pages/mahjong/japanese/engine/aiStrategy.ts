@@ -6,11 +6,13 @@ import {
   isYaochuu,
 } from '@/lib/mahjongRiichi';
 import type { CharacterStyle } from '@/lib/playerCharacters';
+import { shouldAbortOnSuukaikan } from '@/lib/riichiAbortiveDraw';
 import { isSutehaiFuriten } from '@/lib/riichiFuriten';
 import { rankSeatsByScore, resolveRiichiMatchEnd } from '@/lib/riichiGameEnd';
 import {
   type DiscardCandidate,
   evaluateDiscards,
+  getShanten,
   remainingOf,
   type VisibleCounts,
 } from '@/lib/riichiShanten';
@@ -165,6 +167,8 @@ export interface AttackOutlook {
   points: number;
   waitTypes: number;
   remaining: number;
+  /** 可以靠非直击超过上一名的荣和张数。 */
+  promotingCopies?: number;
 }
 
 /** 听牌时实际按可见待牌加权；不依赖里宝、对手手牌或牌山内容。 */
@@ -185,10 +189,9 @@ export function attackOutlook(
     };
   const waits = getWaits(hand, state.melds[seat]);
   // 任意一张待牌造成舍牌振听时，整组都无法荣和，包括刚准备打出的牌。
-  if (
-    discard !== undefined &&
-    isSutehaiFuriten(waits, [...furitenDiscards(state, seat), discard])
-  ) {
+  const ownRiver = furitenDiscards(state, seat);
+  if (discard !== undefined) ownRiver.push(discard);
+  if (isSutehaiFuriten(waits, ownRiver)) {
     return { points: 0, waitTypes: 0, remaining: 0 };
   }
   const preview = {
@@ -206,6 +209,8 @@ export function attackOutlook(
         : original,
     ),
   };
+  const position = positionOutlook(state, seat, 0, rules);
+  let promotingCopies = 0;
   let points = 0;
   let remaining = 0;
   let waitTypes = 0;
@@ -221,11 +226,55 @@ export function attackOutlook(
       rules,
     });
     if (!win.legalWin) continue;
+    if (
+      position.late &&
+      position.place > 0 &&
+      win.totalPoints >= position.targetPoints
+    )
+      promotingCopies += copies;
     points += copies * win.totalPoints;
     remaining += copies;
     waitTypes++;
   }
-  return { points: remaining ? points / remaining : 0, waitTypes, remaining };
+  return {
+    points: remaining ? points / remaining : 0,
+    waitTypes,
+    remaining,
+    promotingCopies,
+  };
+}
+
+/** 杠前只比较已知牌形，不假设岭上能摸到好牌，也不预读下张宝牌。 */
+export function preservesKanOutlook(
+  state: RiichiGameState,
+  seat: number,
+  hand: number[],
+  melds: RiichiMeld[],
+  beforeShanten: number,
+  beforeWait: AttackOutlook | undefined,
+  visible: VisibleCounts,
+  rules: RiichiRuleConfig,
+): boolean {
+  const nextMelds = state.melds.map((current, index) =>
+    index === seat ? melds : current,
+  );
+  if (shouldAbortOnSuukaikan(nextMelds)) return false;
+  const afterShanten = getShanten(hand, melds);
+  if (afterShanten > beforeShanten) return false;
+  if (afterShanten !== 0) return true;
+  const after = attackOutlook(
+    { ...state, melds: nextMelds },
+    seat,
+    hand,
+    0,
+    visible,
+    rules,
+  );
+  if (after.remaining === 0) return false;
+  if (!beforeWait) return true;
+  if ((beforeWait.promotingCopies ?? 0) > (after.promotingCopies ?? 0))
+    return false;
+  return after.remaining >= beforeWait.remaining;
 }
 
 /** 和了是否足以收场，以及非直击情况下改善顺位所需的最低收入。 */
@@ -273,6 +322,7 @@ export function positionOutlook(
     allLast,
     place,
     needed,
+    targetPoints: Math.max(0, needed - state.riichiPot - state.honba * 300),
     leading: late && place === 0,
     needsValue:
       late &&
@@ -295,6 +345,11 @@ export function advancedStance(
 ): 'attack' | 'balanced' | 'fold' {
   if (threat <= 0) return 'attack';
   const position = positionOutlook(state, seat, attack.points, rules);
+  // 一副役牌和立直的紧迫性不同。弱信号先在同向听内绕打，避免过早拆手。
+  if (expert && threat < 0.8 && state.wall.length >= 16) {
+    if (threat < 0.4 && !position.leading) return 'attack';
+    return 'balanced';
+  }
   const comeback = style?.comebackBias ?? 0;
   const score = state.scores[seat];
   const otherScores = state.scores.filter((_, index) => index !== seat);
@@ -312,12 +367,40 @@ export function advancedStance(
     threat *
     Math.max(0.55, 0.85 + (style?.defenseBias ?? 0.5) * 0.3 - comebackRelief);
   const mangan = seat === state.dealer ? 12000 : 8000;
+  if (
+    expert &&
+    position.allLast &&
+    position.place === 3 &&
+    state.wall.length >= 4
+  ) {
+    // 末位需要追分时，优先保住能逆转的听口；不为远手无条件押牌。
+    if (
+      shanten === 0 &&
+      attack.remaining > 0 &&
+      (attack.promotingCopies || attack.points * 2 >= position.targetPoints)
+    )
+      return 'balanced';
+    if (
+      shanten === 1 &&
+      attack.points >= position.targetPoints &&
+      state.wall.length >= 12 &&
+      pressure < 1.8
+    )
+      return 'balanced';
+  }
   if (shanten >= 1) {
     if (attack.points < mangan || shanten >= 2 || state.wall.length < 16)
       return 'fold';
     return pressure < 1.8 ? 'balanced' : 'fold';
   }
   if (attack.remaining === 0) return 'fold';
+  if (
+    expert &&
+    attack.remaining <= 2 &&
+    attack.points < mangan &&
+    (pressure >= 1.2 || state.wall.length < 20)
+  )
+    return 'fold';
   if (attack.waitTypes >= 2) return pressure >= 2.2 ? 'balanced' : 'attack';
   if (attack.points < mangan && (state.wall.length < 24 || pressure >= 1.8))
     return 'fold';

@@ -4,20 +4,16 @@
  */
 import {
   getBaseTile,
-  getDoraFromIndicator,
+  isKanMeld,
   isMenzhen,
   isYaochuu,
 } from '@/lib/mahjongRiichi';
 import type { CharacterStyle } from '@/lib/playerCharacters';
-import {
-  evaluateDefensiveDanger,
-  evaluateTileDanger,
-  evaluateTileValue,
-  isYakuhaiBase,
-  type OpponentView,
-} from '@/lib/riichiAi';
+import { evaluateTileValue, isYakuhaiBase } from '@/lib/riichiAi';
+import { analyzeRiichiHand } from '@/lib/riichiRules';
 import {
   addVisible,
+  countRemaining,
   type DiscardCandidate,
   emptyVisibleCounts,
   evaluateDiscards,
@@ -30,7 +26,9 @@ import type {
   RiichiGameState,
   RiichiMeld,
   SeatClaimOptions,
+  SeatTurnOptions,
 } from '../types';
+import { readDefense, threatOf } from './aiDefense';
 import {
   advancedStance,
   type AttackOutlook,
@@ -38,17 +36,20 @@ import {
   estimateHandPoints,
   nextWaitQuality,
   positionOutlook,
-  suspectedFlushSuit,
+  preservesKanOutlook,
 } from './aiStrategy';
 import { evaluateSeatWin } from './evaluate';
 import { getWaits, removeTiles, takeByBase } from './hand';
 import type { RiichiEvent } from './match';
 import { getKuikaeForbiddenBases } from './options';
+import { previewCallDiscard } from './round';
 import {
   DEFAULT_RIICHI_RULES,
   type RiichiAiLevel,
   type RiichiRuleConfig,
 } from './rules';
+
+export { dangerFor, opponentViewOf, threatOf } from './aiDefense';
 
 function isAdvanced(level: RiichiAiLevel): boolean {
   return level === 'strong' || level === 'expert';
@@ -76,89 +77,6 @@ export function visibleCountsFor(
   }
   addVisible(counts, state.doraIndicators);
   return counts;
-}
-
-export function opponentViewOf(
-  state: RiichiGameState,
-  opp: number,
-): OpponentView {
-  return {
-    discards: state.discardPiles[opp],
-    safeAfterRiichi: state.riichiSafeTiles[opp],
-    riichi: state.riichiDeclared[opp],
-    riichiIndex: state.riichiDiscardIndex[opp],
-    meldCount: state.melds[opp].filter((m) => m.type !== 'angang').length,
-  };
-}
-
-/** 对手威胁度：立直 1；多副露 0.3~0.6；庄家加权 */
-export function threatOf(
-  state: RiichiGameState,
-  opp: number,
-  level: RiichiAiLevel = 'standard',
-): number {
-  let threat = 0;
-  if (state.riichiDeclared[opp]) {
-    threat = 1;
-  } else {
-    const open = state.melds[opp].filter((m) => m.type !== 'angang');
-    if (open.length >= 2) threat = 0.3 + 0.15 * (open.length - 2);
-    if (open.length >= 3) threat += 0.15;
-  }
-  if (level === 'expert' && suspectedFlushSuit(state, opp) !== null)
-    threat = Math.max(threat, 0.75);
-  if (threat > 0 && opp === state.dealer) threat *= 1.3;
-  if (threat > 0 && state.wall.length < 20) threat *= 1.15;
-  return threat;
-}
-
-export function dangerFor(
-  state: RiichiGameState,
-  seat: number,
-  tile: number,
-  visible: VisibleCounts,
-  level: RiichiAiLevel = 'standard',
-): number {
-  let danger = 0;
-  for (let opp = 0; opp < 4; opp++) {
-    if (opp === seat) continue;
-    const threat = threatOf(state, opp, level);
-    if (threat <= 0) continue;
-    let risk = (
-      isAdvanced(level) ? evaluateDefensiveDanger : evaluateTileDanger
-    )(tile, opponentViewOf(state, opp), visible);
-    if (level === 'expert' && risk > 0) {
-      const base = getBaseTile(tile);
-      const suit = base < 27 ? Math.floor(base / 9) : null;
-      const flush = suspectedFlushSuit(state, opp);
-      if (flush !== null && (suit === flush || base >= 27)) risk *= 1.5;
-      for (const indicator of state.doraIndicators) {
-        const dora = getDoraFromIndicator(indicator);
-        if (base === dora) risk *= 1.4;
-        else if (
-          base < 27 &&
-          dora < 27 &&
-          Math.floor(dora / 9) === suit &&
-          Math.abs(base - dora) <= 2
-        )
-          risk *= 1.15;
-      }
-      if (
-        base < 27 &&
-        state.discardPiles[opp].slice(0, 4).some((early) => {
-          const discarded = getBaseTile(early);
-          return (
-            discarded < 27 &&
-            Math.floor(discarded / 9) === suit &&
-            Math.abs(discarded - base) <= 2
-          );
-        })
-      )
-        risk *= 0.85;
-    }
-    danger += threat * risk;
-  }
-  return danger;
 }
 
 function totalThreat(
@@ -248,7 +166,7 @@ function pickDiscard(
   tiles: readonly number[],
   cands: Map<number, DiscardCandidate>,
   stance: Stance,
-  visible: VisibleCounts,
+  defense: ReturnType<typeof readDefense>,
   level: RiichiAiLevel,
   style?: CharacterStyle,
   rules: RiichiRuleConfig = DEFAULT_RIICHI_RULES,
@@ -270,6 +188,10 @@ function pickDiscard(
     level === 'expert'
       ? positionOutlook(state, seat, estimateHandPoints(state, seat), rules)
       : null;
+  const valueBias = style?.valueBias ?? 0.5;
+  const defenseWeight = style ? 0.4 + style.defenseBias * 1.4 : 1;
+  const canRon =
+    waits && [...waits.values()].some((wait) => wait.remaining > 0);
   for (const tile of tiles) {
     const cand = cands.get(getBaseTile(tile));
     const shanten = cand?.shanten ?? 8;
@@ -288,21 +210,37 @@ function pickDiscard(
       ? ukeire * 2 +
         ron.remaining * 8 +
         ron.waitTypes * 2 +
-        Math.min(ron.points / 1000, 12) * (position?.needsValue ? 3 : 1)
+        Math.min(ron.points / 1000, 12) * (0.5 + valueBias * 2) +
+        (ron.promotingCopies ?? 0) * (position?.allLast ? 12 : 3) -
+        (canRon && !ron.remaining ? 80 : 0)
       : ukeire * 10 + Math.min(24, (future?.get(getBaseTile(tile)) ?? 0) * 3);
+    // 专家让重打点、偏染手的角色在牌效接近时保留关键牌，强档仍严格按进张排序。
+    const keepWeight =
+      level === 'expert' && shanten > 0
+        ? 1 + 14 * Math.max(valueBias, style?.flushBias ?? 0)
+        : 1;
+    // 包牌与放铳分开判断：现物仍可被碰，弃和时仍优先确保不放铳。
+    const paoCost =
+      rules.pao && defense.paoTiles.has(getBaseTile(tile)) ? 1000 : 0;
     const attackScore = isAdvanced(level)
-      ? -shanten * 10000 + quality + retainedValue + edgeBonus * 0.01
+      ? -shanten * 10000 +
+        quality +
+        retainedValue * keepWeight -
+        paoCost +
+        edgeBonus * 0.01
       : efficiency - value * (level === 'beginner' ? 2.5 : 4) + edgeBonus;
     const danger =
       stance === 'attack' && level === 'beginner' && !style
         ? 0
-        : dangerFor(state, seat, tile, visible, level);
-    const defenseWeight = style ? 0.4 + style.defenseBias * 1.4 : 1;
+        : defense.danger(tile);
+    // 进攻时也允许专家为避开危险牌让出少量进张。弃和时仍先比较绝对安全性。
+    const riskWeight =
+      stance === 'balanced' ? 250 : level === 'expert' ? 15 : 0;
     const score = isAdvanced(level)
       ? stance === 'fold'
         ? -danger * 1e9 + attackScore
         : attackScore -
-          danger * (stance === 'balanced' ? 250 : 0) * defenseWeight +
+          danger * riskWeight * defenseWeight +
           (position?.needsValue ? retainedValue * 45 : 0)
       : stance === 'fold'
         ? -danger * 1000 + attackScore * 0.01
@@ -372,6 +310,9 @@ function shouldDeclareRiichi(
   let damaPoints = 0;
   let riichiPoints = 0;
   let legalDamaCopies = 0;
+  let damaPromotes = 0;
+  let riichiPromotes = 0;
+  const target = positionOutlook(state, seat, 0, rules).targetPoints;
   let waitTypes = 0;
   for (const winningTile of getWaits(hand13, state.melds[seat])) {
     const copies = remainingOf(getBaseTile(winningTile), visible);
@@ -395,7 +336,12 @@ function shouldDeclareRiichi(
     });
     damaPoints += dama.totalPoints * copies;
     riichiPoints += riichi.totalPoints * copies;
-    if (dama.legalWin) legalDamaCopies += copies;
+    if (dama.legalWin) {
+      legalDamaCopies += copies;
+      if (dama.totalPoints >= target) damaPromotes += copies;
+    }
+    if (riichi.legalWin && riichi.totalPoints >= target)
+      riichiPromotes += copies;
   }
   if (
     level === 'expert' &&
@@ -408,6 +354,11 @@ function shouldDeclareRiichi(
   riichiPoints /= waitRemaining;
   if (isAdvanced(level)) {
     const position = positionOutlook(state, seat, damaPoints, rules);
+    if (level === 'expert' && position.allLast && position.place > 0) {
+      // 逐张比较能越位的听口，不能把少数高番牌的收入摊到所有待牌上。
+      if (damaPromotes === waitRemaining) return false;
+      if (riichiPromotes > damaPromotes) return true;
+    }
     const needsRiichi =
       level === 'expert' &&
       (position.needsValue || position.unchangedFinish) &&
@@ -437,7 +388,7 @@ function shouldDeclareRiichi(
   const score = state.scores[seat];
   const otherScores = state.scores.filter((_, index) => index !== seat);
   const lead = score - Math.max(...otherScores);
-  const threat = totalThreat(state, seat);
+  const threat = totalThreat(state, seat, level);
   if (allLast && lead >= 8000 && threat > 0) return false;
 
   const unseen = Math.max(
@@ -484,37 +435,24 @@ function shouldDeclareRiichi(
   return addedValue > stickRisk + flexibilityCost;
 }
 
-export function decideAiTurn(
+/** 实战与吃碰预演共用同一次选牌流程，预演不触发摸牌、结算或其他玩家的决策。 */
+function planDiscard(
   state: RiichiGameState,
   seat: number,
+  opts: SeatTurnOptions,
   level: RiichiAiLevel,
-  style?: CharacterStyle,
-  rules: RiichiRuleConfig = DEFAULT_RIICHI_RULES,
-): TurnEvent | null {
-  const opts = state.turnOptions;
-  if (state.phase !== 'discard' || state.currentPlayer !== seat || !opts) {
-    return null;
-  }
-  if (opts.tsumo) return { type: 'tsumo', seat };
-
+  style: CharacterStyle | undefined,
+  rules: RiichiRuleConfig,
+  visible: VisibleCounts,
+) {
+  const defense = readDefense(state, seat, visible, level);
   const hand = state.hands[seat];
   const melds = state.melds[seat];
-  const visible = visibleCountsFor(state, seat);
   const cands = candidateMap(evaluateDiscards(hand, melds, visible));
   const discardable = opts.discardable;
   const bestShanten = Math.min(
     ...discardable.map((t) => cands.get(getBaseTile(t))?.shanten ?? 8),
   );
-
-  if (opts.kyuushu && (level === 'beginner' || bestShanten >= 3)) {
-    return { type: 'kyuushu', seat };
-  }
-
-  if (state.riichiDeclared[seat]) {
-    if (opts.ankan.length > 0)
-      return { type: 'ankan', seat, tiles: opts.ankan[0] };
-    return { type: 'discard', seat, tile: discardable[0] };
-  }
 
   // 每种实际舍牌只评估一次，攻守判断和最终出牌共用，不读取他家的暗牌。
   const waits = new Map<number, AttackOutlook>();
@@ -547,7 +485,7 @@ export function decideAiTurn(
       tiles,
       cands,
       stance,
-      visible,
+      defense,
       level,
       style,
       rules,
@@ -564,37 +502,113 @@ export function decideAiTurn(
         bestShanten,
         (attackChoice !== null ? waits.get(attackChoice) : undefined) ??
           attackOutlook(state, seat, attackHand, bestShanten, visible, rules),
-        totalThreat(state, seat, level),
+        defense.threat,
         level === 'expert',
         style,
         rules,
       )
     : chooseStance(state, seat, bestShanten, level, style);
 
-  if (
-    stance !== 'fold' &&
-    (!isAdvanced(level) || totalThreat(state, seat, level) === 0)
-  ) {
+  const tile =
+    stance === 'attack' && attackChoice !== null
+      ? attackChoice
+      : choose(discardable, stance);
+  return { tile, stance, cands, bestShanten, waits, choose, defense };
+}
+
+export function decideAiTurn(
+  state: RiichiGameState,
+  seat: number,
+  level: RiichiAiLevel,
+  style?: CharacterStyle,
+  rules: RiichiRuleConfig = DEFAULT_RIICHI_RULES,
+): TurnEvent | null {
+  const opts = state.turnOptions;
+  if (state.phase !== 'discard' || state.currentPlayer !== seat || !opts) {
+    return null;
+  }
+  if (opts.tsumo) return { type: 'tsumo', seat };
+
+  const { discardable } = opts;
+  if (state.riichiDeclared[seat]) {
+    // 立直后的暗杠已由规则层检查待牌，专家还会避免打断一发或给追立者翻宝牌。
+    if (
+      opts.ankan.length > 0 &&
+      (level !== 'expert' ||
+        (!state.ippatsuPossible[seat] &&
+          totalThreat(state, seat, level) === 0 &&
+          (state.doraIndicators.length < 4 ||
+            state.melds[seat].filter(isKanMeld).length === 3)))
+    )
+      return { type: 'ankan', seat, tiles: opts.ankan[0] };
+    return { type: 'discard', seat, tile: discardable[0] };
+  }
+
+  const hand = state.hands[seat];
+  const melds = state.melds[seat];
+  const visible = visibleCountsFor(state, seat);
+  const { tile, stance, cands, bestShanten, waits, choose, defense } =
+    planDiscard(state, seat, opts, level, style, rules, visible);
+  if (opts.kyuushu && (level === 'beginner' || bestShanten >= 3)) {
+    return { type: 'kyuushu', seat };
+  }
+
+  if (stance !== 'fold' && (!isAdvanced(level) || defense.threat === 0)) {
     for (const option of opts.ankan) {
       const rest = removeTiles(hand, option);
       if (!rest) continue;
-      const after = getShanten(rest, [
+      const nextMelds: RiichiMeld[] = [
         ...melds,
         { type: 'angang', tiles: option },
-      ]);
-      if (after <= bestShanten) return { type: 'ankan', seat, tiles: option };
+      ];
+      const keep =
+        level === 'expert'
+          ? preservesKanOutlook(
+              state,
+              seat,
+              rest,
+              nextMelds,
+              bestShanten,
+              waits.get(tile),
+              visible,
+              rules,
+            )
+          : getShanten(rest, nextMelds) <= bestShanten;
+      if (keep) return { type: 'ankan', seat, tiles: option };
     }
-    if (
-      stance === 'attack' &&
-      opts.kakan.length > 0 &&
-      totalThreat(state, seat) === 0
-    ) {
-      const k = opts.kakan[0];
-      return { type: 'kakan', seat, meldIndex: k.meldIndex, tile: k.tile };
+    if (stance === 'attack' && defense.threat === 0) {
+      for (const k of opts.kakan) {
+        if (level === 'expert') {
+          const rest = removeTiles(hand, [k.tile]);
+          const nextMelds = melds.map((meld, index) =>
+            index === k.meldIndex
+              ? {
+                  ...meld,
+                  type: 'kakan' as const,
+                  tiles: [...meld.tiles, k.tile],
+                }
+              : meld,
+          );
+          if (
+            !rest ||
+            !preservesKanOutlook(
+              state,
+              seat,
+              rest,
+              nextMelds,
+              bestShanten,
+              waits.get(tile),
+              visible,
+              rules,
+            )
+          )
+            continue;
+        }
+        return { type: 'kakan', seat, meldIndex: k.meldIndex, tile: k.tile };
+      }
     }
   }
 
-  const tile = choose(discardable, stance);
   if (opts.riichiDiscards.length > 0 && stance !== 'fold') {
     // 专家不会为了立直改打更危险的牌，也不锁死振听或已无余量的听口。
     const choice =
@@ -647,6 +661,7 @@ interface CallPlan {
   shanten: number;
   ukeire: number;
   points: number;
+  danger: number;
 }
 
 function evaluateCall(
@@ -658,36 +673,70 @@ function evaluateCall(
   visible: VisibleCounts,
   level: RiichiAiLevel,
   rules: RiichiRuleConfig,
-): { shanten: number; ukeire: number; points: number } | null {
+  style?: CharacterStyle,
+): Omit<CallPlan, 'response'> | null {
   const rest = removeTiles(state.hands[seat], consumed);
   if (!rest) return null;
   const melds = [...state.melds[seat], meld];
-  const forbiddenSet = new Set(forbidden);
+  const blocked = rules.kuikae ? forbidden : [];
+  if (level === 'expert') {
+    // 吃碰只在公开区域和自己手里挪牌，可见总数不变。
+    const preview = previewCallDiscard(state, seat, rest, melds, blocked);
+    if (!preview?.turnOptions.discardable.length) return null;
+    const plan = planDiscard(
+      preview,
+      seat,
+      preview.turnOptions,
+      level,
+      style,
+      rules,
+      visible,
+    );
+    const choice = plan.cands.get(getBaseTile(plan.tile));
+    if (!choice || plan.stance === 'fold') return null;
+    const after = removeTiles(rest, [plan.tile]);
+    if (!after) return null;
+    const wait = plan.waits.get(plan.tile);
+    if (choice.shanten === 0) {
+      if (!wait?.remaining) return null;
+    } else if (!callHasYaku(preview, seat, after, melds, choice.shanten)) {
+      return null;
+    }
+    if (rules.pao && plan.defense.paoTiles.has(getBaseTile(plan.tile)))
+      return null;
+    const danger = plan.defense.danger(plan.tile);
+    const points =
+      wait?.points ?? estimateHandPoints(preview, seat, after, melds);
+    // 鸣立直宣言牌后，供托和顺位都按宣言棒支付后的局面计算。
+    const position = positionOutlook(preview, seat, points, rules);
+    if (
+      isMenzhen(state.melds[seat]) &&
+      !wait?.promotingCopies &&
+      (position.needsValue || position.unchangedFinish)
+    )
+      return null;
+    // 不能只比较鸣牌后向听数；如果必须打危险牌，廉价愚形不值得追。
+    const tolerance = 1.2 - (style?.defenseBias ?? 0.5) * 0.65;
+    if (
+      danger > tolerance &&
+      points < (seat === state.dealer ? 5800 : 3900) &&
+      (choice.shanten > 0 || (wait?.remaining ?? 0) < 5)
+    )
+      return null;
+    return {
+      shanten: choice.shanten,
+      ukeire: wait?.remaining ?? choice.ukeire,
+      points,
+      danger,
+    };
+  }
+  const forbiddenSet = new Set(blocked);
   const cands = evaluateDiscards(rest, melds, visible).filter((candidate) => {
     if (forbiddenSet.has(candidate.base)) return false;
     const discarded = rest.find((tile) => getBaseTile(tile) === candidate.base);
     if (discarded === undefined) return false;
     const hand = removeTiles(rest, [discarded]);
     if (!hand) return false;
-    if (level === 'expert' && candidate.shanten === 0) {
-      const preview = {
-        ...state,
-        melds: state.melds.map((original, index) =>
-          index === seat ? melds : original,
-        ),
-        turnOptions: null,
-      };
-      const ron = attackOutlook(
-        preview,
-        seat,
-        hand,
-        0,
-        visible,
-        rules,
-        discarded,
-      );
-      return ron.remaining > 0;
-    }
     return callHasYaku(state, seat, hand, melds, candidate.shanten);
   });
   if (cands.length === 0) return null;
@@ -708,6 +757,7 @@ function evaluateCall(
     shanten: best.shanten,
     ukeire: best.ukeire,
     points: estimateHandPoints(state, seat, after, melds),
+    danger: 0,
   };
 }
 
@@ -768,10 +818,18 @@ export function decideAiClaim(
 
   const hand = state.hands[seat];
   const melds = state.melds[seat];
-  const current = getShanten(hand, melds);
+  let analysis: ReturnType<typeof analyzeRiichiHand>;
+  try {
+    analysis = analyzeRiichiHand({ hand, melds });
+  } catch {
+    return { type: 'pass' };
+  }
+  const current = analysis.shanten;
   const visible = visibleCountsFor(state, seat);
   if (
+    // 专家允许预演一向听鸣牌后能否安全入听，再按实际出牌判断。
     isAdvanced(level) &&
+    !(level === 'expert' && current === 1) &&
     advancedStance(
       state,
       seat,
@@ -804,6 +862,7 @@ export function decideAiClaim(
         type: 'peng',
         tiles: [...taken.taken, tile],
         fromPlayer: claim.from,
+        calledTile: tile,
       };
       const result = evaluateCall(
         state,
@@ -814,6 +873,7 @@ export function decideAiClaim(
         visible,
         level,
         rules,
+        style,
       );
       if (result) {
         plans.push({ response: { type: 'pon' }, ...result });
@@ -825,6 +885,7 @@ export function decideAiClaim(
       type: 'chi',
       tiles: [...pair, tile],
       fromPlayer: claim.from,
+      calledTile: tile,
     };
     const result = evaluateCall(
       state,
@@ -835,24 +896,31 @@ export function decideAiClaim(
       visible,
       level,
       rules,
+      style,
     );
     if (result) {
       plans.push({ response: { type: 'chi', tiles: pair }, ...result });
     }
   }
 
+  // 同向听鸣牌需有净收益，不能因为绝对进张多就把更宽的门清手打开。
+  const currentUkeire =
+    level === 'expert' ? countRemaining(analysis.effectiveTiles, visible) : 0;
   const improving = plans.filter((p) => {
     if (level === 'expert') {
-      // 末位保留门清打点路线；领先允许有役鸣牌提速。不会拒绝已经合法的和了。
-      const position = positionOutlook(state, seat, p.points, rules);
-      if (isMenzhen(melds) && (position.needsValue || position.unchangedFinish))
-        return false;
-      if (position.leading && p.shanten < current) return true;
+      if (
+        p.shanten < current &&
+        positionOutlook(state, seat, p.points, rules).leading
+      )
+        return true;
     }
     if (!style) return p.shanten < current;
     if (p.shanten > current) return false;
     if (p.shanten === current)
-      return style.callAggression >= 0.8 && p.ukeire >= 12;
+      return (
+        style.callAggression >= 0.8 &&
+        p.ukeire >= Math.max(12, currentUkeire + 4)
+      );
     // 门清型只为听牌、明确役牌或显著提速副露；速攻型接受所有有役计划。
     return (
       !isMenzhen(melds) ||
@@ -885,12 +953,34 @@ export function decideAiClaim(
       (level !== 'beginner' || style) &&
       current <= (style && style.callAggression >= 0.75 ? 2 : 1) &&
       totalThreat(state, seat, level) === 0 &&
-      kanHasYaku
+      kanHasYaku &&
+      taken &&
+      (level !== 'expert' ||
+        preservesKanOutlook(
+          state,
+          seat,
+          taken.rest,
+          nextMelds,
+          current,
+          current === 0
+            ? attackOutlook(state, seat, hand, current, visible, rules)
+            : undefined,
+          visible,
+          rules,
+        ))
     ) {
       return { type: 'minkan' };
     }
     return { type: 'pass' };
   }
-  improving.sort((a, b) => a.shanten - b.shanten || b.ukeire - a.ukeire);
+  const callQuality = (plan: CallPlan) =>
+    level === 'expert'
+      ? plan.ukeire +
+        Math.min(12, plan.points / 1000) * (style?.valueBias ?? 0.5) -
+        plan.danger * (3 + 6 * (style?.defenseBias ?? 0.5))
+      : plan.ukeire;
+  improving.sort(
+    (a, b) => a.shanten - b.shanten || callQuality(b) - callQuality(a),
+  );
   return improving[0].response;
 }

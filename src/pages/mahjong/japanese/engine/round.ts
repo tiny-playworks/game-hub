@@ -451,6 +451,22 @@ function markSuukaikan(state: RiichiGameState): RiichiGameState {
     : state;
 }
 
+/** 宣言棒和现物是公开变化。预演只需要这些，不推算其他座位是否振听。 */
+function passRonWindow(
+  state: RiichiGameState,
+  tile: number,
+  from: number,
+): RiichiGameState {
+  const next = settleRiichiDeposit(state);
+  return {
+    ...next,
+    claim: null,
+    riichiSafeTiles: next.riichiSafeTiles.map((safe, seat) =>
+      seat !== from && next.riichiDeclared[seat] ? [...safe, tile] : safe,
+    ),
+  };
+}
+
 function resolveClaimWindow(
   state: RiichiGameState,
   ctx: StepContext,
@@ -468,14 +484,7 @@ function resolveClaimWindow(
     return endWithWins(state, winners, false, tile, from, kind, ctx);
   }
 
-  let next = settleRiichiDeposit(applyMissedFuriten(state, tile, from));
-  next = {
-    ...next,
-    claim: null,
-    riichiSafeTiles: next.riichiSafeTiles.map((safe, seat) =>
-      seat !== from && next.riichiDeclared[seat] ? [...safe, tile] : safe,
-    ),
-  };
+  const next = passRonWindow(applyMissedFuriten(state, tile, from), tile, from);
 
   if (kind === 'ankan') return drawTile(next, from, ctx, true);
   if (kind === 'kakan') {
@@ -528,26 +537,30 @@ function takeCalledTileFromRiver(
 const DRAGON_BASES = [31, 32, 33];
 const WIND_BASES = [27, 28, 29, 30];
 
-function completedSets(melds: RiichiMeld[], bases: number[]): number {
-  return bases.filter((b) =>
-    melds.some((m) => m.type !== 'chi' && getBaseTile(m.tiles[0]) === b),
-  ).length;
+/** 从已公开的刻子判断，哪些牌一旦再被这家碰或明杠就会触发包牌。 */
+export function missingPaoTiles(melds: RiichiMeld[]): number[] {
+  if (melds.length < 2) return [];
+  const exposed = new Set(
+    melds
+      .filter((meld) => meld.type !== 'chi')
+      .map((meld) => getBaseTile(meld.tiles[0])),
+  );
+  return [DRAGON_BASES, WIND_BASES].flatMap((group) => {
+    const missing = group.filter((base) => !exposed.has(base));
+    return missing.length === 1 ? missing : [];
+  });
 }
 
 /** 碰 / 明杠第 3 组三元牌或第 4 组风牌时记录包牌责任者 */
 function updatePao(
   state: RiichiGameState,
   seat: number,
-  melds: RiichiMeld[],
   tile: number,
   from: number,
 ): (number | null)[] {
-  const base = getBaseTile(tile);
-  const dragon =
-    DRAGON_BASES.includes(base) && completedSets(melds, DRAGON_BASES) === 3;
-  const wind =
-    WIND_BASES.includes(base) && completedSets(melds, WIND_BASES) === 4;
-  return dragon || wind ? replaceAt(state.paoSeat, seat, from) : state.paoSeat;
+  return missingPaoTiles(state.melds[seat]).includes(getBaseTile(tile))
+    ? replaceAt(state.paoSeat, seat, from)
+    : state.paoSeat;
 }
 
 function afterCallCommon(
@@ -573,6 +586,26 @@ function afterCallCommon(
     drawnTile: null,
     lastDrawWasRinshan: false,
   };
+}
+
+/** 只推演吃碰成立后的公开变化和本家手牌，不摸牌、不写日志、不检查他家的手牌。 */
+export function previewCallDiscard(
+  state: RiichiGameState,
+  seat: number,
+  hand: number[],
+  melds: RiichiMeld[],
+  kuikaeForbidden: number[],
+) {
+  const claim = state.claim;
+  if (!claim) return null;
+  const passed = passRonWindow(state, claim.tile, claim.from);
+  const next = {
+    ...afterCallCommon(passed, seat, claim.from),
+    hands: replaceAt(state.hands, seat, hand),
+    melds: replaceAt(state.melds, seat, melds),
+    kuikaeForbidden,
+  };
+  return { ...next, turnOptions: computeCallTurnOptions(next, seat) };
 }
 
 function applyChi(
@@ -630,9 +663,7 @@ function applyPon(
     ...afterCallCommon(state, seat, from),
     hands: replaceAt(state.hands, seat, taken.rest),
     melds: replaceAt(state.melds, seat, melds),
-    paoSeat: ctx.rules.pao
-      ? updatePao(state, seat, melds, tile, from)
-      : state.paoSeat,
+    paoSeat: ctx.rules.pao ? updatePao(state, seat, tile, from) : state.paoSeat,
     kuikaeForbidden: ctx.rules.kuikae
       ? getKuikaeForbiddenBases(tile, null)
       : [],
@@ -663,9 +694,7 @@ function applyMinkan(
     ...afterCallCommon(state, seat, from),
     hands: replaceAt(state.hands, seat, taken.rest),
     melds: replaceAt(state.melds, seat, melds),
-    paoSeat: ctx.rules.pao
-      ? updatePao(state, seat, melds, tile, from)
-      : state.paoSeat,
+    paoSeat: ctx.rules.pao ? updatePao(state, seat, tile, from) : state.paoSeat,
     lastAction: entry,
   };
   return drawTile(markSuukaikan(revealKanDora(next)), seat, ctx, true);
