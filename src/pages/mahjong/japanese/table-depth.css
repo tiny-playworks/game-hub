@@ -1,0 +1,233 @@
+/* 局部俯视。牌背随装备变化，侧面与接触阴影始终向下。 */
+.riichi-wall {
+  --pitch: min(5cqh, 5.3cqw, 32px);
+  --height: calc(var(--pitch) * 1.32);
+  --lip: calc(var(--pitch) * 0.23);
+  --edge: color-mix(in srgb, var(--back-rim) 76%, #fffce6);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.riichi-wall-run {
+  position: absolute;
+  display: flex;
+  filter: drop-shadow(0 4px 3px #0009);
+}
+.riichi-wall-run--top,
+.riichi-wall-run--bottom {
+  left: 50%;
+  translate: -50% 0;
+}
+.riichi-wall-run--top {
+  top: max(1.5cqh, 50% - 11.5 * var(--river-size));
+}
+.riichi-wall-run--top > :nth-child(7) {
+  margin-right: calc(var(--pitch) * 0.48);
+}
+.riichi-wall-run--bottom {
+  bottom: max(1cqh, 50% - 11.5 * var(--river-size));
+  flex-direction: row-reverse;
+}
+.riichi-wall-run--left,
+.riichi-wall-run--right {
+  top: 50%;
+  translate: 0 -50%;
+  --pitch: min(5.7cqh, 5cqw, 32px);
+  --height: calc(var(--pitch) * 1.32);
+  --lip: calc(var(--pitch) * 0.23);
+}
+.riichi-wall-run--left {
+  left: max(0px, 50% - 11.6 * var(--river-size));
+  flex-direction: column;
+}
+.riichi-wall-run--right {
+  right: max(0px, 50% - 11.6 * var(--river-size));
+  flex-direction: column;
+}
+.riichi-stack {
+  position: relative;
+  width: var(--pitch);
+  height: var(--height);
+  margin-bottom: calc(2 * var(--lip));
+}
+:is(.riichi-wall-run--left, .riichi-wall-run--right) .riichi-stack {
+  width: var(--height);
+  height: var(--pitch);
+  margin: 0;
+}
+.riichi-stack[data-depth='0'] {
+  visibility: hidden;
+}
+.riichi-stack[data-depth='1'] {
+  translate: 0 var(--lip);
+}
+.riichi-stack::before,
+.riichi-stack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--pitch) * 0.14);
+  border: 1px solid var(--edge);
+  background:
+    linear-gradient(155deg, #ffffff38, transparent 50%, #03071450),
+    var(--cosmetic-back);
+  box-shadow:
+    inset 0 0 0 1px #07132891,
+    inset 0 0 0 2px #e7c79348,
+    inset 0 2px 1px #ffffff4a,
+    0 var(--lip) 0 -0.5px #d0c8b4,
+    0 var(--lip) 0 #584d41;
+}
+.riichi-stack::before {
+  translate: 0 var(--lip);
+  filter: brightness(0.76);
+}
+.riichi-stack[data-depth='1']::before {
+  display: none;
+}
+.riichi-stack[data-next]::after {
+  border-color: #ffdf92;
+  box-shadow:
+    inset 0 0 6px #ffbe4b9e,
+    0 var(--lip) #ebbc6f,
+    0 0 8px #ffbe4b8c;
+}
+.riichi-stack .riichi-tile--indicator {
+  --riichi-tile-width: var(--pitch);
+  --riichi-tile-height: var(--height);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.riichi-stack .riichi-tile-rotator {
+  box-shadow: 0 var(--lip) 0 -0.5px var(--cosmetic-back-color);
+  border-radius: calc(var(--pitch) * 0.14);
+}
+
+/* 横屏时利用两翼的空位，给中央牌河留出第三行。 */
+@container (height < 245px) and (aspect-ratio > 2) {
+  .riichi-wall {
+    --pitch: min(8cqh, 2.8cqw);
+  }
+  .riichi-wall-run--top {
+    left: 23%;
+  }
+  .riichi-wall-run--bottom {
+    left: 77%;
+  }
+  .riichi-wall-run--left,
+  .riichi-wall-run--right {
+    --pitch: min(7.7cqh, 3.2cqw);
+  }
+  .riichi-wall-run--left {
+    left: 2%;
+  }
+  .riichi-wall-run--right {
+    right: 2%;
+  }
+  .riichi-stage-screen .riichi-center-board {
+    --river-size: clamp(9px, 6.75cqh, 16px);
+    --hub-gap: 7px;
+  }
+  .riichi-stage-screen .riichi-center-console {
+    gap: 1px;
+  }
+  .riichi-stage-screen .riichi-river-grid {
+    gap: 0;
+  }
+  .riichi-stage-screen .riichi-river-grid:has(> :nth-child(13)) {
+    --riichi-river-tile-height: calc(var(--river-size) * 1.1);
+  }
+  .riichi-stage-screen .riichi-indicator-label {
+    display: none;
+  }
+}
+
+.riichi-stage-screen .riichi-center-console::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 7%;
+  --pin: radial-gradient(
+    circle at 40% 32%,
+    #fff4cb,
+    #b39260 37%,
+    #090e12 64%,
+    transparent 70%
+  );
+  background:
+    var(--pin) left top,
+    var(--pin) right top,
+    var(--pin) left bottom,
+    var(--pin) right bottom;
+  background-size: 4% 4%;
+  background-repeat: no-repeat;
+}
+.riichi-stage-screen .riichi-self-hand .riichi-tile-rotator::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(126deg, #fff4, transparent 32% 78%, #b3956016);
+  box-shadow:
+    inset 0 2px 1px #fff,
+    inset 1px 0 2px #fffb,
+    inset -1px -2px 2px #72563635,
+    inset 0 -4px 1px #bfac891a;
+  pointer-events: none;
+}
+
+.riichi-stage-screen .riichi-river-grid .riichi-tile--river {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .riichi-stage-screen .riichi-self-drawn {
+    animation: riichi-draw-in 240ms ease-out;
+  }
+  .riichi-stage-screen .riichi-river-grid .riichi-tile--last-discard {
+    animation: riichi-land 210ms ease-out;
+  }
+  .riichi-stack .riichi-tile--indicator {
+    animation: riichi-dora-flip 250ms ease-out;
+  }
+  .riichi-stack {
+    transition: translate 120ms ease-out;
+  }
+}
+@keyframes riichi-draw-in {
+  from {
+    opacity: 0;
+    transform: translate(48%, -46%) rotate(9deg) scale(0.9);
+  }
+  38% {
+    opacity: 1;
+    transform: translate(17%, -19%) rotate(4deg) scale(1.04);
+  }
+  78% {
+    transform: translate(0, 3%) rotate(-1deg);
+  }
+  to {
+    transform: none;
+  }
+}
+/* 各家的牌河已旋转，局部 Y 轴始终指向出牌人。 */
+@keyframes riichi-land {
+  from {
+    opacity: 0;
+    transform: translate(16%, 155%) rotate(7deg) scale(1.32);
+    filter: drop-shadow(0 12px 5px #0008);
+  }
+  24% {
+    opacity: 1;
+  }
+  60% {
+    transform: translateY(-4%) rotate(-2deg) scale(0.96);
+    filter: drop-shadow(0 1px 1px #0006);
+  }
+  79% {
+    transform: translateY(2%) scale(1.035);
+  }
+  to {
+    transform: none;
+  }
+}

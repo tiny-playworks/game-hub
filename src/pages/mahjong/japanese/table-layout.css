@@ -137,9 +137,9 @@
   container-type: size;
 }
 .riichi-stage-screen .riichi-center-board {
-  --river-size: clamp(12px, min(6.35cqh, 6.35cqw), 34px);
+  --river-size: clamp(10px, min(5.2cqh, 5.45cqw), 32px);
   --hub-size: calc(6 * var(--river-size) + 5px);
-  --hub-gap: clamp(7px, 2.6cqh, 14px);
+  --hub-gap: clamp(8px, min(2.3cqh, 2.3cqw), 14px);
   padding: 0;
   gap: var(--hub-gap);
   grid-template-columns: minmax(0, 1fr) var(--hub-size) minmax(0, 1fr);
@@ -155,11 +155,15 @@
   --riichi-river-row-step: var(--riichi-river-tile-height);
   gap: 1px;
 }
+/* 第三行出现后略收短牌面，保留六列顺序和外圈牌山的间距。 */
+.riichi-stage-screen .riichi-river-grid:has(> :nth-child(13)) {
+  --riichi-river-tile-height: calc(var(--river-size) * 1.18);
+}
 .riichi-stage-screen .riichi-river-grid:has(> :nth-child(19)) {
-  --riichi-river-row-step: calc(var(--river-size) * 1.05);
+  --riichi-river-row-step: calc(var(--river-size) * 0.82);
 }
 .riichi-stage-screen .riichi-river-grid.is-dense {
-  --riichi-river-row-step: calc(var(--river-size) * 0.84);
+  --riichi-river-row-step: calc(var(--river-size) * 0.6);
 }
 .riichi-stage-screen .riichi-river--seat-0 {
   align-items: flex-start;
@@ -187,15 +191,20 @@
   min-height: 0;
   padding: 4px;
   gap: calc(var(--river-size) * 0.22);
-  background: radial-gradient(ellipse at 50% -25%, #365363, #0c2130 70%);
+  background:
+    linear-gradient(142deg, #ffffff0f 0 39%, transparent 40%),
+    radial-gradient(ellipse at 50% -25%, #345766, #081b29 78%);
   border: 1px solid #d0b681;
   border-radius: calc(var(--river-size) * 0.58);
   box-shadow:
-    0 0 0 3px #071822,
-    0 0 0 4px #a8987e94,
-    inset 0 0 0 3px #0e202d,
-    inset 0 0 0 4px #9aafac6b,
-    0 5px 12px #030815b5;
+    0 -1px 0 2px #594932,
+    0 0 0 3px #dfbf84,
+    0 3px 0 3px #5b4736,
+    0 4px 0 4px #06111b,
+    inset 0 0 0 3px #102736,
+    inset 0 0 0 4px #c9e7e454,
+    inset 0 2px 12px #0009,
+    0 9px 14px #030815a6;
 }
 .riichi-stage-screen .riichi-center-console[data-turn]::after {
   content: '';
@@ -236,9 +245,28 @@
   white-space: nowrap;
 }
 .riichi-stage-screen .riichi-center-wall {
-  font-size: calc(var(--river-size) * 0.67);
-  color: #e1edf0;
-  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  width: 78%;
+  padding: 0.12em 0;
+  font-size: max(8px, calc(var(--river-size) * 0.56));
+  color: #c2d3db;
+  line-height: 1.12;
+  border-radius: 0.4em;
+  background: #04131d;
+  box-shadow: inset 0 2px 5px #000c, 0 1px #b8e3ed4d;
+}
+.riichi-center-wall strong {
+  font-size: calc(var(--river-size) * 1.22);
+  font-variant-numeric: tabular-nums;
+  color: #b1f9e2;
+  text-shadow: 0 0 10px #58fcb666;
+}
+.riichi-center-wall[data-final] strong {
+  color: #ffb57c;
+  text-shadow: 0 0 10px #ff875966;
 }
 .riichi-stage-screen .riichi-center-indicators .riichi-tile--indicator {
   --riichi-tile-width: calc(var(--river-size) * 0.94);
@@ -881,6 +909,33 @@
   }
 }
 @media (min-width: 701px) and (max-height: 520px) {
+  .riichi-stage-screen .riichi-app-header {
+    min-height: 44px;
+  }
+  .riichi-stage-screen .riichi-table-grid {
+    inset-block-start: 15px;
+    grid-template-rows: 34px minmax(0, 1fr) 112px;
+  }
+  .riichi-stage-screen .riichi-table-grid:has(.riichi-action-dock) {
+    grid-template-rows: 34px minmax(0, 1fr) 128px;
+  }
+  .riichi-stage-screen .riichi-self-play-row {
+    margin-block: 3px;
+  }
+  .riichi-stage-screen .riichi-action-dock {
+    margin-top: 2px;
+    padding: 2px 6px;
+    gap: 8px;
+  }
+  .riichi-stage-screen .riichi-action-dock .riichi-action-button {
+    min-height: 44px;
+    min-width: 72px;
+    padding: 3px 12px;
+  }
+  .riichi-stage-screen .riichi-action-target .riichi-tile--river {
+    --riichi-tile-width: 24px;
+    --riichi-tile-height: 34px;
+  }
   .riichi-stage-screen .riichi-status-ribbon {
     left: auto;
     right: 12px;
@@ -901,6 +956,21 @@
   }
   .riichi-stage-screen .riichi-seat--side .riichi-seat-card {
     padding: 4px 0;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-melds {
+    gap: 9px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-meld {
+    gap: 0;
+    padding: 1px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-seat-meld .riichi-tile--meld {
+    --riichi-tile-width: 10px;
+    --riichi-tile-height: 14px;
+  }
+  .riichi-stage-screen .riichi-seat--side .riichi-meld-source {
+    font-size: 7px;
+    bottom: -10px;
   }
   .riichi-stage-screen .riichi-selected-action-bar {
     margin: 0 auto;

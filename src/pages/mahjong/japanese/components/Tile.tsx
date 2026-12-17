@@ -193,6 +193,7 @@ export function RiichiTile({
       role="img"
       className={className}
       data-rotation={rotation}
+      data-tile-key={tileKey}
       data-claimable={claimable || undefined}
       aria-label={tileLabel}
       title={title}

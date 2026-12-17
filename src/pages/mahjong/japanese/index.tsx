@@ -90,10 +90,12 @@ import {
   SelectedTileBar,
   TableActionToast,
 } from './components/TableFeedback';
+import { useHandMotion } from './useHandMotion';
 import { useTileInteraction } from './useTileInteraction';
 import './characters.css';
 import './table-feedback.css';
 import './table-layout.css';
+import './table-depth.css';
 
 export { getNextRound } from './helpers';
 
@@ -187,7 +189,7 @@ function RiichiActionPanel({
     >
       {claimActionsAvailable && game.claim != null && (
         <div className="riichi-action-target">
-          <RiichiTile tile={game.claim.tile} variant="river" claimable />
+          <RiichiTile tile={game.claim.tile} variant="river" />
           <div className="riichi-action-target-info">
             <strong>{getTileLabel(game.claim.tile, locale)}</strong>
             <span>
@@ -361,7 +363,12 @@ function HumanTurnTimer({
 }) {
   const { t } = useLocale();
   const seconds = useHumanRemainingSeconds(turnTimeLimit);
-  if (seconds === null) return null;
+  // 等待其他人时保留计时条的位置，避免整排手牌随回合上下跳动。
+  if (seconds === null) {
+    return turnTimeLimit === 'unlimited' ? null : (
+      <div className="riichi-self-clock" aria-hidden="true" />
+    );
+  }
   const maxSeconds =
     getDecisionTotalSeconds(timeBank, phase, turnTimeLimit) ??
     getTurnTotalSeconds(timeBank);
@@ -464,6 +471,9 @@ function SelfSeat({
 }: SelfSeatProps) {
   const { t } = useLocale();
   const { concealedItems, drawnItem } = orderedHand(game, actionState.isMyTurn);
+  const handRef = useHandMotion(
+    `${game.hands[0].join(',')}:${drawnItem?.key ?? ''}`,
+  );
   const seatWind = getSeatWind(game.roundWind, 0, game.dealer);
   const canDiscard = actionState.isMyTurn;
   const visible = visibleCountsFor(game, 0);
@@ -618,7 +628,7 @@ function SelfSeat({
             </span>
           ))}
         </div>
-        <div className="riichi-self-hand">
+        <div className="riichi-self-hand" ref={handRef}>
           <div className="riichi-self-concealed">
             {concealedItems.map((item) => renderHandTile(item, false))}
           </div>

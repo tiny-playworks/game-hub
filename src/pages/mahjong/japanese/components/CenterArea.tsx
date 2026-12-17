@@ -6,6 +6,7 @@ import { getBaseTile } from '@/lib/mahjongRiichi';
 import { toTileKeyedItems } from '../helpers';
 import type { RiichiGameState } from '../types';
 import { RiichiTile } from './Tile';
+import { TileWall } from './TileWall';
 
 type Props = {
   game: RiichiGameState;
@@ -26,6 +27,11 @@ export function CenterArea({
 
   return (
     <div className="riichi-center-board">
+      <TileWall
+        remaining={game.wall.length}
+        supplements={game.deadWallSupplements.length}
+        indicators={game.doraIndicators}
+      />
       {game.riichiDeclared.map(
         (declared, seat) =>
           declared && (
@@ -94,10 +100,9 @@ export function CenterArea({
             {formatMessage(locale, 'riichi.table.honba', { count: game.honba })}
           </small>
         </div>
-        <p className="riichi-center-wall">
-          {formatMessage(locale, 'game.mahjong.wallLength', {
-            count: game.wall.length,
-          })}
+        <p className="riichi-center-wall" data-final={game.wall.length <= 12 || undefined}>
+          {t('riichi.table.wall')}
+          <strong>{game.wall.length}</strong>
         </p>
         <div
           className="riichi-center-indicators"

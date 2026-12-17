@@ -213,57 +213,34 @@
   background: linear-gradient(180deg, #e46050, #c54838);
 }
 
-/* 5. Claimable Discard Tile Beacon Halo */
-.riichi-tile--claimable {
-  z-index: 26 !important;
-  transform: scale(1.22) translateY(-3px);
-  filter: drop-shadow(0 6px 14px rgba(245, 158, 11, 0.65));
-  animation: riichi-claim-tile-bounce 1s ease-in-out infinite alternate;
+/* 可鸣牌只强调牌河中的原牌，光圈不遮挡邻牌。 */
+.riichi-stage-screen .riichi-tile--claimable {
+  z-index: 26;
 }
 
-.riichi-tile--claimable .riichi-tile-rotator {
-  border-color: #fef08a !important;
-  box-shadow:
-    0 0 0 3px #f59e0b,
-    0 0 0 6px rgba(225, 29, 72, 0.85),
-    0 0 24px 8px rgba(251, 191, 36, 0.95) !important;
+.riichi-stage-screen .riichi-tile--claimable .riichi-tile-rotator {
+  border-color: #fff2b7;
+  box-shadow: 0 0 0 2px #ed9b33, 0 0 9px #ffc963;
 }
 
 .riichi-tile--claimable::after {
   content: '';
   position: absolute;
-  inset: -8px;
-  border-radius: 10px;
-  border: 2.5px solid #fde047;
-  box-shadow:
-    0 0 18px rgba(250, 204, 21, 0.95),
-    inset 0 0 12px rgba(245, 158, 11, 0.75);
+  inset: -3px;
+  border-radius: 5px;
+  border: 2px solid #ffe4a1;
   pointer-events: none;
-  animation: riichi-claim-halo-pulse 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-}
-
-/* 6. Keyframe Animations */
-@keyframes riichi-claim-tile-bounce {
-  from {
-    transform: scale(1.18) translateY(-2px);
-  }
-  to {
-    transform: scale(1.26) translateY(-5px);
-  }
+  animation: riichi-claim-halo-pulse 1.15s ease-out infinite;
 }
 
 @keyframes riichi-claim-halo-pulse {
-  0% {
+  from {
     opacity: 1;
-    transform: scale(0.92);
+    transform: scale(0.96);
   }
-  70% {
-    opacity: 0.85;
-    transform: scale(1.22);
-  }
-  100% {
+  to {
     opacity: 0;
-    transform: scale(1.36);
+    transform: scale(1.2);
   }
 }
 
