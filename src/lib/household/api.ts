@@ -315,6 +315,12 @@ export async function joinRoomSeat(
   );
 }
 
+export function withdrawFromMatch(roomId: string, matchId: string) {
+  return request<{ ok: true }>(`/api/v1/rooms/${encodeURIComponent(roomId)}/withdraw`, {
+    method: 'POST', body: JSON.stringify({ matchId }),
+  });
+}
+
 export async function leaveRoomSeat(roomId: string): Promise<import('../../../shared/contracts/room').RoomSummary> {
   return request<import('../../../shared/contracts/room').RoomSummary>(
     `/api/v1/rooms/${encodeURIComponent(roomId)}/leave`,

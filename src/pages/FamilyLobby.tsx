@@ -1,3 +1,4 @@
+import { LeaveTable } from '@/components/household/LeaveTable';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -93,6 +94,24 @@ export default function FamilyLobby() {
     return () => clearInterval(interval);
   }, [fetchRooms, isMember]);
 
+  const activeTable = member && rooms.find(room => room.status === 'playing' &&
+    room.seats.some(seat => seat.type === 'human' && seat.memberId === member.id));
+  const activeNotice = activeTable && (
+    <section className="my-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-600/40 bg-amber-500/10 p-4">
+      <div>
+        <strong>{locale === 'zh' ? '你还有一场家庭日麻' : 'Unfinished Mahjong match'} · {activeTable.hostNickname}</strong>
+        <p className="mt-1 text-sm">{activeTable.cup
+          ? (locale === 'zh' ? '家庭杯名单已锁定，请先完成本场。' : 'Complete your cup match first.')
+          : (locale === 'zh' ? '暂离仍保留座位。退出本场后可以新开对局。' : 'Withdraw to free your seat and start a new match.')}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <Button onClick={()=>navigate(`/family/${activeTable.id}`)}>{locale==='zh'?'回到牌桌':'Resume'}</Button>
+        {!activeTable.cup && <LeaveTable key={activeTable.currentMatchId} room={activeTable} label={locale==='zh'?'退出本场':'Withdraw'}
+          onExit={()=>{setRooms(old=>old.filter(r=>r.id!==activeTable.id));setCreateError(null);void fetchRooms()}} />}
+      </div>
+    </section>
+  );
+
   const handleCreateRoom = async () => {
     if (!member) return;
     setCreating(true);
@@ -117,6 +136,7 @@ export default function FamilyLobby() {
       setShowCreateModal(false);
       navigate(`/family/${created.id}`);
     } catch (error) {
+      if (error instanceof HouseholdApiError && error.code === 'FAMILY_MATCH_ACTIVE') void fetchRooms();
       setCreateError(error instanceof HouseholdApiError ? error.messageKey : 'family.lobby.createError');
     } finally {
       setCreating(false);
@@ -185,6 +205,7 @@ export default function FamilyLobby() {
         </div>
       </section>
 
+      {!showCreateModal && activeNotice}
       {/* 访客模式提示 */}
       {!member && (
         <div className="salon-guest-notice my-6 p-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 flex items-center justify-between text-sm">
@@ -347,7 +368,7 @@ export default function FamilyLobby() {
                     variant={isPlaying ? 'secondary' : 'default'}
                   >
                     <Play className="h-4 w-4" />
-                    {t(isPlaying ? 'family.lobby.spectateContinue' : 'family.lobby.joinRoom')}
+                    {room.id === activeTable?.id ? (locale==='zh'?'回到牌桌':'Resume') : t(isPlaying ? 'family.lobby.spectateContinue' : 'family.lobby.joinRoom')}
                   </Button>
                 </div>
               );
@@ -563,7 +584,8 @@ export default function FamilyLobby() {
               </>}
             </div>
 
-            {createError && (
+            {activeNotice}
+            {createError && !activeTable && (
               <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
                 {t(createError)}
               </p>
@@ -579,7 +601,7 @@ export default function FamilyLobby() {
               </Button>
               <Button
                 onClick={handleCreateRoom}
-                disabled={creating}
+                disabled={creating || !!activeTable}
                 className="bg-primary text-primary-foreground font-semibold"
               >
                 {t(creating ? 'family.lobby.creating' : 'family.lobby.createNow')}

@@ -475,3 +475,47 @@ describe('P12 家庭真人牌桌服务端测试', () => {
     expect(retry.ranked).toEqual(snapA.ranked);
   });
 });
+
+describe('ordinary table withdrawal', () => {
+  it('unblocks only the withdrawing member of a paused table and survives recovery', async () => {
+    const { app, db, roomManager: manager, memberA, memberB, deviceA, deviceB, cookieA, cookieB } = createTestContext();
+    const room = manager.createRoom(memberA,'A','pine',deviceA);
+    manager.joinSeat(room.id,1,memberB,'B','pine',deviceB);
+    manager.setReady(room.id,memberB,true);
+    manager.startGame(room.id,memberA);
+    manager.handleDisconnect(room.id,memberA);
+    manager.handleDisconnect(room.id,memberB);
+    expect(room.isPaused).toBe(true);
+    const create = (cookie:string) => app.inject({method:'POST',url:'/api/v1/rooms',headers:{cookie},payload:{}});
+    const withdraw = (cookie:string,matchId=room.currentMatchId) => app.inject({method:'POST',url:'/api/v1/rooms/'+room.id+'/withdraw',headers:{cookie},payload:{matchId}});
+    expect((await create(cookieA)).statusCode).toBe(409);
+    expect((await withdraw(cookieA,'old')).statusCode).toBe(409);
+    expect((await withdraw(cookieA)).statusCode).toBe(200);
+    expect((await withdraw(cookieA)).statusCode).toBe(409);
+    const recovered = new RoomManager(db);
+    expect(recovered.getRoom(room.id)?.hostMemberId).toBe(memberB);
+    expect(recovered.getRoom(room.id)?.seats[0].type).toBe('ai');
+    expect(recovered.getRoom(room.id)?.isPaused).toBe(true);
+    expect((await create(cookieA)).statusCode).toBe(200);
+    expect((await create(cookieB)).statusCode).toBe(409);
+    expect((await withdraw(cookieB)).statusCode).toBe(200);
+    expect(manager.getRoom(room.id)).toBeNull();
+    expect(new RoomManager(db).getRoom(room.id)).toBeNull();
+    expect((await create(cookieB)).statusCode).toBe(200);
+    expect(db.prepare('SELECT count(*) AS n FROM family_results').get()?.n).toBe(0);
+    await app.close();
+    db.close();
+  });
+  it('protects the active device and keeps cup rosters intact', () => {
+    const {db, roomManager:manager,memberA,memberB,deviceA,deviceB} = createTestContext();
+    const room = manager.createRoom(memberA,'A','pine',deviceA,{cupTotalMatches:2});
+    manager.joinSeat(room.id,1,memberB,'B','pine',deviceB);
+    manager.setReady(room.id,memberB,true);
+    manager.startGame(room.id,memberA);
+    expect(()=>manager.withdraw(room.id,room.currentMatchId!,memberA,'other')).toThrow('CONTROL_LEASE_LOST');
+    expect(()=>manager.withdraw(room.id,room.currentMatchId!,memberA,deviceA)).toThrow('CUP_ROSTER_LOCKED');
+    manager.handleDisconnect(room.id,memberA);
+    manager.handleDisconnect(room.id,memberB);
+    db.close();
+  });
+});

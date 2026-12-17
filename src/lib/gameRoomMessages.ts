@@ -248,7 +248,7 @@ const errors: Record<string, [string, string]> = {
     'Finish your active ranked match in Mahjong first.',
   ],
   FAMILY_MATCH_ACTIVE: [
-    '已有进行中的日麻家庭桌，请先返回家庭大厅续玩。',
+    '已有日麻对局，请在家庭大厅选择回到牌桌或退出本场。',
     'Return to the family lobby to finish the active Mahjong table.',
   ],
   GAME_MATCH_ACTIVE: [

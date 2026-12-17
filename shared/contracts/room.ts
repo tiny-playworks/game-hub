@@ -311,6 +311,7 @@ export interface PlayerViewSnapshot {
 }
 
 export type ServerMessage =
+  | { type: 'room_closed'; roomId: string }
   | { type: 'room_update'; room: RoomSummary }
   | { type: 'match_update'; view: PlayerViewSnapshot }
   | {

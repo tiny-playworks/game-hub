@@ -86,7 +86,7 @@ test('renders all four rivers, correct relative winds and the live claim', () =>
   expect(
     el.querySelectorAll('.family-room-opponent-hand .riichi-tile-back'),
   ).toHaveLength(39);
-  fireEvent.click(el.querySelector('.ft-panel button')!);
+  fireEvent.click(el.querySelector('.ft-panel button[aria-label]')!);
   expect(el.querySelector('.ft-layout')?.getAttribute('data-panel')).toBe(
     'false',
   );

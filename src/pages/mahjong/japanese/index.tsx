@@ -1,4 +1,6 @@
-import { Copy, TimerReset } from 'lucide-react';
+import { SettlementPanel } from './components/SettlementPanel';
+import { RiverRecord } from './components/RiverRecord';
+import { Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CharacterPortraitSlot } from '@/components/characters/CharacterPortraitSlot';
@@ -820,65 +822,6 @@ function RiichiTable({
   );
 }
 
-function SettlementPanel({ game }: { game: RiichiGameState }) {
-  const { t, locale } = useLocale();
-  const settlement = game.lastSettlement;
-  if (!settlement) {
-    return (
-      <div className="riichi-panel-empty">
-        <TimerReset aria-hidden="true" size={22} />
-        <strong>{t('riichi.settlement.emptyTitle')}</strong>
-        <p>{t('riichi.settlement.emptyDesc')}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="riichi-settlement-panel">
-      <div className="riichi-settlement-score-list">
-        {[0, 1, 2, 3].map((seat) => (
-          <div key={seat}>
-            <span>{t(`game.mahjong.seats.${seat}`)}</span>
-            <strong>{formatPoints(settlement.newScores[seat], locale)}</strong>
-            <em className={settlement.deltas[seat] >= 0 ? 'is-up' : 'is-down'}>
-              {settlement.deltas[seat] >= 0 ? '+' : ''}
-              {settlement.deltas[seat]}
-            </em>
-          </div>
-        ))}
-      </div>
-      {settlement.tenpaiSeats && (
-        <p className="riichi-settlement-tenpai">
-          {t('riichi.settlement.tenpai')}
-          {settlement.tenpaiSeats.length > 0
-            ? settlement.tenpaiSeats
-                .map((seat) => t(`game.mahjong.seats.${seat}`))
-                .join(t('riichi.listSeparator'))
-            : t('riichi.none')}
-        </p>
-      )}
-      {settlement.payments.length > 0 && (
-        <div className="riichi-payment-list">
-          <p>{t('riichi.settlement.payments')}</p>
-          {settlement.payments.map((payment, index) => (
-            <div key={`${payment.from}-${payment.to}-${index}`}>
-              <span>
-                {payment.from >= 0
-                  ? t(`game.mahjong.seats.${payment.from}`)
-                  : t('riichi.context.riichiSticks')}
-                {' → '}
-                {t(`game.mahjong.seats.${payment.to}`)}
-              </span>
-              <strong>{payment.amount}</strong>
-              <small>{payment.reason}</small>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function GameLogPanel({ gameLog }: { gameLog: string[] }) {
   const { t } = useLocale();
   return (
@@ -1320,13 +1263,26 @@ const GameMahjongJapanese = () => {
                 onPreview={previewTile}
               />
             }
-            settlementContent={<SettlementPanel game={game} />}
+            settlementContent={<SettlementPanel settlement={game.lastSettlement} />}
             logContent={
+              <>
+              <details className="public-standings" open>
+                <summary>{t('riichi.context.scores')} · {t('riichi.context.rivers')}</summary>
+                {game.discardPiles.map((pile, seat) => (
+                  <section key={seat}>
+                    <strong>{t(`game.mahjong.seats.${seat}`)} · {formatPoints(game.scores[seat], locale)}</strong>
+                    <RiverRecord tiles={pile} matching={preview === null ? null : getBaseTile(preview)}
+                      last={game.lastDiscardFrom === seat && game.lastDiscard === pile.at(-1)}
+                      delta={seat === 0 ? undefined : game.scores[seat] - game.scores[0]} />
+                  </section>
+                ))}
+              </details>
               <GameLogPanel
                 gameLog={
                   match?.log.map((entry) => formatLogEntry(entry, locale)) ?? []
                 }
               />
+              </>
             }
           />
         </main>

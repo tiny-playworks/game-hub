@@ -125,7 +125,7 @@ export function setupRoomWebSocket(
           }
 
           unsubscribe = roomManager.subscribe(targetRoomId, (msg) => {
-            if (msg.type === 'room_update') {
+            if (msg.type === 'room_update' || msg.type === 'room_closed') {
               sendJson(msg);
             } else if (msg.type === 'match_update') {
               // 关键安全机制：仅下发匹配当前用户座位的私有视角

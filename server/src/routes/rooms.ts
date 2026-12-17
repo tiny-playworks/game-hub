@@ -111,6 +111,21 @@ export function registerRoomRoutes(
     }
   });
 
+  app.post('/api/v1/rooms/:roomId/withdraw', async (request) => {
+    const { member, session } = requireSession(db, request);
+    const { roomId } = request.params as { roomId: string };
+    const { matchId } = (request.body ?? {}) as { matchId?: string };
+    if (!matchId || typeof matchId !== 'string') throw apiError(400, 'BAD_REQUEST');
+    try {
+      roomManager.withdraw(roomId, matchId, member.id, session.device_id);
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof Error && ['ROOM_REVISION_CONFLICT', 'NOT_IN_SEAT', 'CONTROL_LEASE_LOST', 'CUP_ROSTER_LOCKED'].includes(error.message))
+        throw apiError(409, error.message);
+      throw error;
+    }
+  });
+
   // 离开席位
   app.post('/api/v1/rooms/:roomId/leave', async (request) => {
     const { member } = requireSession(db, request);

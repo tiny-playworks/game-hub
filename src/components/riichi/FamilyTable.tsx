@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { LeaveTable } from '@/components/household/LeaveTable';
+import { SettlementPanel } from '@/pages/mahjong/japanese/components/SettlementPanel';
+import { RiverRecord } from '@/pages/mahjong/japanese/components/RiverRecord';
+import type { LastSettlementSummary } from '@/pages/mahjong/japanese/types';
+import { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   Clock,
@@ -93,6 +97,25 @@ export function FamilyTable({
   const { orderedPerspectives } = usePlayerSeatView(view);
   const { round, seats, viewerSeat } = view;
   const self = seats[viewerSeat];
+  const [previous, setPrevious] = useState<{
+    matchId: string;
+    settlement: LastSettlementSummary;
+    names: string[];
+  }>();
+  const [showSettlement, setShowSettlement] = useState(false);
+  useEffect(() => {
+    const result = view.result;
+    if (!result?.settlement) return;
+    setPrevious({
+      matchId: view.matchId,
+      settlement: {
+        ...result.settlement,
+        tenpaiSeats: result.type === 'draw' ? result.tenpaiSeats : undefined,
+      },
+      names: view.seats.map((seat) => nameOf(seat.identity)),
+    });
+  }, [view.result, view.matchId]);
+  const lastRound = previous?.matchId === view.matchId ? previous : undefined;
   const claim = round.claimTile;
   const choosing = Boolean(self.claimOptions && !view.isSpectator);
   const active =
@@ -184,10 +207,19 @@ export function FamilyTable({
   return (
     <div className="ft-layout" data-panel={panel ?? 'auto'}>
       <header className="ft-bar">
-        <button onClick={onBack}>
-          <ArrowLeft size={18} />
-          {t('family.room.back')}
-        </button>
+        {view.isSpectator || room.status !== 'playing' ? (
+          <button onClick={onBack}>
+            <ArrowLeft size={18} />
+            {t('family.room.back')}
+          </button>
+        ) : (
+          <LeaveTable
+            key={room.currentMatchId}
+            room={room}
+            onExit={onBack}
+            onKeep={onBack}
+          />
+        )}
         <div className="ft-title">
           <strong>{roundLabel}</strong>
           <span>{honba}</span>
@@ -296,7 +328,18 @@ export function FamilyTable({
       </main>
       <aside className="ft-panel" aria-label={panelTitle}>
         <h2>
-          {panelTitle}
+          <button
+            aria-pressed={!showSettlement}
+            onClick={() => setShowSettlement(false)}
+          >
+            {panelTitle}
+          </button>
+          <button
+            aria-pressed={showSettlement}
+            onClick={() => setShowSettlement(true)}
+          >
+            {t('riichi.rail.settlement')}
+          </button>
           <button
             onClick={() => setPanel(false)}
             aria-label={zh ? '收起' : 'Close'}
@@ -304,37 +347,42 @@ export function FamilyTable({
             <PanelRight size={18} />
           </button>
         </h2>
-        {orderedPerspectives.map(({ seat, isSelf }) => {
-          const delta = seat.score - self.score;
-          return (
-            <section key={seat.seatIndex}>
-              {badge(seat)}
-              <div className="ft-stats">
-                <span>
-                  {zh ? '弃牌' : 'Discards'} · {seat.discards.length}
-                </span>
-                {isSelf ? (
-                  <span>
-                    {t(
-                      view.isSpectator
-                        ? 'family.room.spectating'
-                        : 'family.room.you',
-                    )}
-                  </span>
-                ) : (
-                  !view.isSpectator && (
-                    <span>
-                      {zh ? '与我分差' : 'Gap'} {delta > 0 ? '+' : ''}
-                      {delta.toLocaleString('en-US')}
-                    </span>
-                  )
-                )}
-              </div>
-              {river(seat)}
-              <Melds seat={seat} />
-            </section>
-          );
-        })}
+        {showSettlement ? (
+          <div className="ft-previous">
+            <SettlementPanel
+              settlement={lastRound?.settlement}
+              names={lastRound?.names}
+            />
+          </div>
+        ) : (
+          orderedPerspectives.map(({ seat, isSelf }) => {
+            const delta = seat.score - self.score;
+            return (
+              <section key={seat.seatIndex}>
+                {badge(seat)}
+                <RiverRecord
+                  tiles={seat.discards}
+                  matching={matching}
+                  last={
+                    claim?.from === seat.seatIndex &&
+                    seat.discards.at(-1) === claim.tile
+                  }
+                  delta={isSelf || view.isSpectator ? undefined : delta}
+                  label={
+                    isSelf
+                      ? t(
+                          view.isSpectator
+                            ? 'family.room.spectating'
+                            : 'family.room.you',
+                        )
+                      : undefined
+                  }
+                />
+                <Melds seat={seat} />
+              </section>
+            );
+          })
+        )}
       </aside>
     </div>
   );

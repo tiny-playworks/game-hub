@@ -1,3 +1,4 @@
+import { LeaveTable } from '@/components/household/LeaveTable';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -62,7 +63,6 @@ export default function FamilyRoom() {
     mySeatIndex,
     isHost,
     joinSeat,
-    leaveSeat,
     fillAi,
     removeAi,
     setReady,
@@ -83,7 +83,7 @@ export default function FamilyRoom() {
   const [rematching, setRematching] = useState(false);
   const resultDialog = useRef<HTMLDivElement>(null);
   const resultOpen = Boolean(view?.result);
-  const errorMessage = error
+  const errorMessage = error === 'play.roomClosed' ? (locale === 'zh' ? '牌桌已关闭' : 'Table closed') : error
     ? t(error.startsWith('play.') ? error : 'play.roomActionFailed')
     : null;
 
@@ -124,6 +124,7 @@ export default function FamilyRoom() {
   if (!room) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+        {errorMessage && <Button onClick={() => navigate('/family')}>{t('family.room.return')}</Button>}
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-4" />
         <p className="text-muted-foreground text-sm">{t('family.room.connecting')}</p>
         {errorMessage && <p role="alert" className="text-destructive text-xs mt-2">{errorMessage}</p>}
@@ -337,9 +338,7 @@ export default function FamilyRoom() {
                     </div>
 
                     {isMe && (
-                      <Button variant="ghost" size="sm" onClick={leaveSeat}>
-                        {t('family.room.leave')}
-                      </Button>
+                      <LeaveTable room={room} onExit={() => navigate('/family', {replace:true})} label={t('family.room.leave')} />
                     )}
                   </div>
                 ) : seat.type === 'ai' ? (
@@ -573,6 +572,8 @@ export default function FamilyRoom() {
             )}
 
             <div className="flex items-center justify-end gap-2 pt-2">
+              {!isFinished && !isSpectator && <LeaveTable key={room.currentMatchId} room={room} onKeep={() => navigate('/family')} onExit={() => navigate('/family', {replace:true})} />}
+              {!isFinished && isSpectator && <Button onClick={() => navigate('/family')}>{t('family.room.return')}</Button>}
               {isFinished ? (
                 <div className="w-full space-y-3">
                 <p className="text-xs text-white/60">{t('play.rematchHint')}</p>

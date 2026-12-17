@@ -135,7 +135,12 @@ export function useRoomClient(roomId?: string, memberId?: string) {
           if (isDestroyedRef.current || socketRef.current !== activeSocket || scopeRef.current !== scope) return;
           try {
             const msg = JSON.parse(event.data) as ServerMessage;
-            if (msg.type === 'room_update') {
+            if (msg.type === 'room_closed' && msg.roomId === roomId) {
+              viewRef.current = null;
+              setView(null);
+              setRoom(null);
+              setError('play.roomClosed');
+            } else if (msg.type === 'room_update') {
               setRoom((previous) => previous?.id === msg.room.id && previous.revision > msg.room.revision ? previous : msg.room);
               if (msg.room.status === 'waiting' && (!viewRef.current || msg.room.revision >= viewRef.current.revision)) {
                 viewRef.current = null;

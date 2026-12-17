@@ -261,6 +261,51 @@ export class RoomManager {
     return room.summary;
   }
 
+  /** A permanent withdrawal is distinct from losing a socket or leaving a waiting seat. */
+  withdraw(roomId: string, matchId: string, memberId: string, deviceId: string): void {
+    const room = this.rooms.get(roomId);
+    if (!room || !room.match || !matchId || room.summary.status !== 'playing' ||
+        room.summary.currentMatchId !== matchId) throw new Error('ROOM_REVISION_CONFLICT');
+    const seat = room.summary.seats.find((s): s is HumanSeat =>
+      s.type === 'human' && s.memberId === memberId);
+    if (!seat) throw new Error('NOT_IN_SEAT');
+    if (seat.connected && !hasControlLease(seat, deviceId)) throw new Error('CONTROL_LEASE_LOST');
+    if (room.summary.cup) throw new Error('CUP_ROSTER_LOCKED');
+
+    const next = structuredClone(room.summary);
+    next.seats[seat.seatIndex] = {
+      type: 'ai', seatIndex: seat.seatIndex,
+      characterId: AI_POOL[seat.seatIndex], aiLevel: 'standard',
+    };
+    this.refreshCounts(next);
+    next.revision++;
+    next.updatedAt = Date.now();
+    const remaining = next.seats.filter((s): s is HumanSeat => s.type === 'human');
+    if (!remaining.length) {
+      // Fail explicitly if the persistent lock cannot be released.
+      this.db.prepare('DELETE FROM active_rooms WHERE room_id = ?').run(roomId);
+      if (room.turnTimeoutTimer) clearTimeout(room.turnTimeoutTimer);
+      this.rooms.delete(roomId);
+      this.broadcastMessage(room, { type: 'room_closed', roomId });
+      return;
+    }
+    if (next.hostMemberId === memberId) {
+      next.hostMemberId = remaining[0].memberId;
+      next.hostNickname = remaining[0].nickname;
+    }
+    next.isPaused = !remaining.some(s => s.connected);
+    saveRoomState(this.db, next, room.match, room.serverDeadline, next.isPaused);
+    room.summary = next;
+    if (next.isPaused && room.turnTimeoutTimer) {
+      clearTimeout(room.turnTimeoutTimer);
+      room.turnTimeoutTimer = null;
+    }
+    if (!next.isPaused && (room.match.round.currentPlayer === seat.seatIndex ||
+        room.match.round.phase === 'claim')) this.scheduleNextTurn(room);
+    this.broadcastRoom(room);
+    this.broadcastViews(room);
+  }
+
   leaveSeat(roomId: string, memberId: string): RoomSummary {
     const room = this.rooms.get(roomId);
     if (!room) throw new Error('ROOM_NOT_FOUND');

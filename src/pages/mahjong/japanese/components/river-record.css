@@ -1,0 +1,73 @@
+.public-standings {
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.public-standings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.public-standings section {
+  border-bottom: 1px solid #a9936940;
+  padding: 12px 0;
+}
+.public-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  opacity: 0.84;
+  margin: 9px 0;
+}
+.public-river {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+}
+.public-river .riichi-tile {
+  --riichi-tile-width: var(--river, 22px);
+  --riichi-tile-height: calc(1.4 * var(--riichi-tile-width));
+}
+.public-river .riichi-tile--matching .riichi-tile-rotator {
+  outline: 2px solid #20b194;
+}
+.public-river .riichi-tile--last-discard .riichi-tile-rotator {
+  outline: 2px solid #d99029;
+}
+.ft-panel h2 button[aria-pressed] {
+  font-size: 16px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.ft-panel h2 button[aria-pressed='false'] {
+  color: #525755;
+}
+.ft-panel h2 button[aria-pressed='true'] {
+  border-color: #ad4935;
+}
+.ft-previous {
+  padding: 16px;
+  font-size: 14px;
+}
+.ft-previous .riichi-panel-empty,
+.ft-previous .riichi-settlement-panel {
+  display: grid;
+  gap: 16px;
+  color: #203542;
+}
+.ft-previous .riichi-settlement-score-list > div,
+.ft-previous .riichi-payment-list > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid #b3906044;
+  color: #203542;
+}
+.ft-previous .is-up {
+  color: #107461;
+}
+.ft-previous .is-down {
+  color: #a43529;
+}
