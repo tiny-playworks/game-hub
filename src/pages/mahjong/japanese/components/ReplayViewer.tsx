@@ -1,4 +1,5 @@
 import {
+  GitBranch,
   ChevronLeft,
   ChevronRight,
   Pause,
@@ -8,6 +9,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { ParallelReview } from '@/components/riichi/ParallelReview';
+import { hasAlternative } from '@/lib/riichiParallel';
+import { replayDecisionNodes } from '@/lib/riichiReplayBranch';
+import type { ReplaySource } from '../../../../../shared/contracts/replay';
 import { useLocale } from '@/contexts/LocaleContext';
 import { formatMessage } from '@/lib/i18n';
 import {
@@ -29,6 +34,10 @@ type Props = {
   onClose: () => void;
   initialIndex?: number;
   frames?: RiichiMatchState[];
+  viewerSeat?: number;
+  source?: ReplaySource;
+  practiceRound?: boolean;
+  practiceStartIndex?: number;
 };
 
 export function ReplayViewer({
@@ -36,6 +45,10 @@ export function ReplayViewer({
   onClose,
   initialIndex = 0,
   frames: suppliedFrames,
+  viewerSeat = 0,
+  source = file.ranked ? 'ai-ranked' : 'free',
+  practiceRound = false,
+  practiceStartIndex = 0,
 }: Props) {
   const { locale, t } = useLocale();
   const { theme } = useRiichiTheme();
@@ -46,6 +59,22 @@ export function ReplayViewer({
   );
   const [index, setIndex] = useState(() =>
     Math.max(0, Math.min(frames.length - 1, initialIndex)),
+  );
+  const [parallelIndex, setParallelIndex] = useState<number | null>(null);
+  const nodes = useMemo(
+    () =>
+      replayDecisionNodes(
+        file,
+        frames,
+        {
+          source,
+          viewerSeat,
+          matchId: file.ranked?.id ?? `replay:${file.seed}`,
+        },
+        practiceRound,
+        practiceStartIndex,
+      ).filter(hasAlternative),
+    [file, frames, source, viewerSeat, practiceRound, practiceStartIndex],
   );
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -89,6 +118,18 @@ export function ReplayViewer({
   };
 
   if (!container) return null;
+  if (parallelIndex !== null && nodes[parallelIndex])
+    return (
+      <ParallelReview
+        nodes={nodes}
+        initialIndex={parallelIndex}
+        onClose={() => setParallelIndex(null)}
+        onReplay={(frame) => {
+          setParallelIndex(null);
+          seek(frame);
+        }}
+      />
+    );
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -135,6 +176,30 @@ export function ReplayViewer({
               total: frames.length - 1,
             })}
           </span>
+          {nodes.length > 0 && (
+            <button
+              type="button"
+              className="parallel-entry"
+              onClick={() => {
+                setPlaying(false);
+                // Prefer a decision in the displayed hand, even just after a round transition.
+                const distance = (i: number) =>
+                  Math.abs(nodes[i].sourceFrameIndex - index) +
+                  (nodes[i].before.round.roundId === game.roundId
+                    ? 0
+                    : frames.length);
+                setParallelIndex(
+                  nodes.reduce(
+                    (best, _, i) => (distance(i) < distance(best) ? i : best),
+                    0,
+                  ),
+                );
+              }}
+            >
+              <GitBranch size={16} />
+              {t('parallel.title')}
+            </button>
+          )}
           <button type="button" onClick={exportReplay}>
             {t('riichi.replay.export')}
           </button>

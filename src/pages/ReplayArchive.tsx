@@ -57,7 +57,7 @@ function ReplayArchivePage() {
 
   // 交互弹窗状态
   const [reviewTarget, setReviewTarget] = useState<{ file: RiichiReplayFile; viewerSeat: number; source: ReplaySource } | null>(null);
-  const [replayTarget, setReplayTarget] = useState<{ file: RiichiReplayFile; review: MatchReview } | null>(null);
+  const [replayTarget, setReplayTarget] = useState<{ file: RiichiReplayFile; review: MatchReview; source: ReplaySource } | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -133,7 +133,7 @@ function ReplayArchivePage() {
       const detail = await fetchReplayDetail(matchId, isMember);
       if (!detail) throw new Error('REPLAY_NOT_FOUND');
       const review = await buildMatchReview(detail.file, { viewerSeat });
-      setReplayTarget({ file: detail.file, review });
+      setReplayTarget({ file: detail.file, review, source: detail.summary.source });
       setActionError(null);
     } catch {
       setActionError(t('riichi.archive.detailError'));
@@ -404,6 +404,8 @@ function ReplayArchivePage() {
         <ReplayViewer
           file={replayTarget.file}
           frames={replayTarget.review.frames}
+          viewerSeat={replayTarget.review.viewerSeat}
+          source={replayTarget.source}
           initialIndex={0}
           onClose={() => setReplayTarget(null)}
         />

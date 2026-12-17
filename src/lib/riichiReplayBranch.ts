@@ -1,4 +1,7 @@
-import type { ReplayArchiveSummary, TrainingProblem } from '../../shared/contracts/replay';
+import type {
+  ReplayArchiveSummary,
+  TrainingProblem,
+} from '../../shared/contracts/replay';
 import type { MatchReview } from './riichiMatchReview';
 import { copyPracticeMatch } from './riichiPractice';
 import {
@@ -18,7 +21,8 @@ export interface ReplayBranchNode {
   before: RiichiMatchState;
   originalEnd: RiichiMatchState;
   originalChoice: ReplayBranchChoice;
-  problem: TrainingProblem;
+  /** 普通回放里的任意决策点不一定是错题。 */
+  problem?: TrainingProblem;
 }
 
 export interface ReplayBranchRun {
@@ -57,54 +61,96 @@ export function getReplayBranchAvailability(
   const seat = summary.viewerSeat;
   const index = problem.frameIndex;
   if (
-    file.version !== RIICHI_MATCH_VERSION ||
-    !Number.isInteger(seat) || seat < 0 || seat > 3 ||
-    seat !== review.viewerSeat || seat !== problem.viewerSeat ||
-    !Number.isInteger(index) || index < 0 || index >= file.events.length ||
-    review.frames.length !== file.events.length + 1 ||
-    (review.frames[review.frames.length - 1]?.status !== 'matchEnd' &&
-      !(practiceRound && review.frames[review.frames.length - 1]?.status === 'roundEnd'))
-  ) return unavailable('incomplete');
-
+    seat !== review.viewerSeat ||
+    seat !== problem.viewerSeat ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= file.events.length
+  )
+    return unavailable('incomplete');
   const event = file.events[index];
-  // P15 deal-in questions can originate from kakan/ankan; these are not discard branches.
   if (
+    !event ||
     (event.type !== 'discard' && event.type !== 'riichi') ||
     event.seat !== seat
-  ) return unavailable('action');
-
-  const before = review.frames[index];
+  )
+    return unavailable('action');
+  const node = replayDecisionNodes(
+    file,
+    review.frames,
+    summary,
+    practiceRound,
+  ).find((item) => item.sourceFrameIndex === index);
   if (
-    !before || before.seed !== file.seed || before.events.length !== index ||
-    before.status !== 'playing' || before.round.phase !== 'discard' ||
-    before.round.currentPlayer !== seat || before.round.turnOptions?.seat !== seat ||
-    event.tile !== problem.playedTile ||
-    (event.type === 'riichi') !== problem.playerRiichi
-  ) return unavailable('incomplete');
+    !node ||
+    node.originalChoice.tile !== problem.playedTile ||
+    node.originalChoice.riichi !== problem.playerRiichi
+  )
+    return unavailable('incomplete');
+  return { available: true, node: { ...node, problem } };
+}
 
-  let originalEnd: RiichiMatchState | undefined;
-  for (let next = index + 1; next < review.frames.length; next++) {
-    const frame = review.frames[next];
-    if (frame.round.roundId !== before.round.roundId) break;
-    if (frame.round.phase === 'end' && frame.round.result) {
-      originalEnd = frame;
-      break;
-    }
-  }
-  if (!originalEnd) return unavailable('incomplete');
-
-  return {
-    available: true,
-    node: {
+/** 每个节点引用动作发生前的快照。只允许已完成的单机牌谱，巡礼仅开放玩家接管之后的部分。 */
+export function replayDecisionNodes(
+  file: RiichiReplayFile,
+  frames: RiichiMatchState[],
+  summary: Pick<ReplayArchiveSummary, 'source' | 'matchId' | 'viewerSeat'>,
+  practiceRound = false,
+  startIndex = 0,
+): ReplayBranchNode[] {
+  const seat = summary.viewerSeat;
+  const status = frames.at(-1)?.status;
+  if (
+    (summary.source !== 'free' && summary.source !== 'ai-ranked') ||
+    file.version !== RIICHI_MATCH_VERSION ||
+    !Number.isInteger(seat) ||
+    seat < 0 ||
+    seat > 3 ||
+    frames.length !== file.events.length + 1 ||
+    (status !== 'matchEnd' && !(practiceRound && status === 'roundEnd'))
+  )
+    return [];
+  const nodes: ReplayBranchNode[] = [];
+  let end: RiichiMatchState | undefined;
+  for (
+    let index = file.events.length - 1;
+    index >= Math.max(0, startIndex);
+    index--
+  ) {
+    const next = frames[index + 1];
+    if (!next) continue;
+    if (next.round.phase === 'end' && next.round.result) end = next;
+    const event = file.events[index];
+    if (
+      !event ||
+      (event.type !== 'discard' && event.type !== 'riichi') ||
+      event.seat !== seat
+    )
+      continue;
+    const before = frames[index];
+    if (
+      !end ||
+      !before ||
+      end.round.roundId !== before.round.roundId ||
+      before.seed !== file.seed ||
+      before.events.length !== index ||
+      before.status !== 'playing' ||
+      before.round.phase !== 'discard' ||
+      before.round.currentPlayer !== seat ||
+      before.round.turnOptions?.seat !== seat
+    )
+      continue;
+    const node: ReplayBranchNode = {
       sourceMatchId: summary.matchId,
       sourceFrameIndex: index,
       viewerSeat: seat,
       before,
-      originalEnd,
+      originalEnd: end,
       originalChoice: { tile: event.tile, riichi: event.type === 'riichi' },
-      problem,
-    },
-  };
+    };
+    if (isReplayBranchChoiceLegal(node, node.originalChoice)) nodes.push(node);
+  }
+  return nodes.reverse();
 }
 
 export function isReplayBranchChoiceLegal(
@@ -113,7 +159,9 @@ export function isReplayBranchChoiceLegal(
 ): boolean {
   const options = node.before.round.turnOptions;
   if (!options || options.seat !== node.viewerSeat) return false;
-  return (choice.riichi ? options.riichiDiscards : options.discardable).includes(choice.tile);
+  return (
+    choice.riichi ? options.riichiDiscards : options.discardable
+  ).includes(choice.tile);
 }
 
 /** Applies a legal alternative to a deep, unranked practice copy and ignores every effect. */
@@ -151,15 +199,22 @@ export function replayBranchScoreDelta(
 ): number | null {
   if (end.round.roundId !== node.before.round.roundId || !end.round.result)
     return null;
-  return end.round.result.settlement.newScores[node.viewerSeat] -
-    node.before.round.scores[node.viewerSeat];
+  return (
+    end.round.result.settlement.newScores[node.viewerSeat] -
+    node.before.round.scores[node.viewerSeat]
+  );
 }
 
-export function replayBranchOutcomeKey(end: RiichiMatchState, viewerSeat: number): string {
+export function replayBranchOutcomeKey(
+  end: RiichiMatchState,
+  viewerSeat: number,
+): string {
   const result = end.round.result;
   if (!result) return 'riichi.branch.outcome.unavailable';
   if (result.type === 'draw') return 'riichi.branch.outcome.draw';
-  if (result.wins.some((win) => win.winner === viewerSeat)) return 'riichi.branch.outcome.win';
-  if (result.wins.some((win) => win.ronFrom === viewerSeat)) return 'riichi.branch.outcome.dealIn';
+  if (result.wins.some((win) => win.winner === viewerSeat))
+    return 'riichi.branch.outcome.win';
+  if (result.wins.some((win) => win.ronFrom === viewerSeat))
+    return 'riichi.branch.outcome.dealIn';
   return 'riichi.branch.outcome.otherWin';
 }

@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { GitBranch } from 'lucide-react';
+import { ParallelReview } from '@/components/riichi/ParallelReview';
+import { hasAlternative } from '@/lib/riichiParallel';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useLocale } from '@/contexts/LocaleContext';
@@ -7,7 +10,7 @@ import { getTileLabel } from '@/lib/mahjongRiichi';
 import { extractTrainingProblems } from '@/lib/riichiTraining';
 import {
   createReplayBranch,
-  getReplayBranchAvailability,
+  replayDecisionNodes,
   type ReplayBranchNode,
   type ReplayBranchRun,
 } from '@/lib/riichiReplayBranch';
@@ -59,10 +62,12 @@ function DecisionCard({
   decision,
   onReplay,
   onPractice,
+  onParallel,
 }: {
   decision: ReviewDecision;
   onReplay: () => void;
   onPractice?: () => void;
+  onParallel?: () => void;
 }) {
   const { t, locale } = useLocale();
   const label = formatMessage(locale, 'riichi.review.roundTurn', {
@@ -165,14 +170,22 @@ function DecisionCard({
           </small>
         </div>
       )}
-      <Button variant="outline" size="sm" onClick={onReplay}>
-        {t('riichi.review.viewReplay')}
-      </Button>
-      {onPractice ? (
-        <Button size="sm" className="ml-2" onClick={onPractice}>
-          {t('play.reviewPractice')}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={onReplay}>
+          {t('riichi.review.viewReplay')}
         </Button>
-      ) : null}
+        {onParallel && (
+          <Button className="parallel-entry" size="sm" onClick={onParallel}>
+            <GitBranch size={15} />
+            {t('parallel.title')}
+          </Button>
+        )}
+        {onPractice ? (
+          <Button size="sm" onClick={onPractice}>
+            {t('play.reviewPractice')}
+          </Button>
+        ) : null}
+      </div>
     </article>
   );
 }
@@ -200,6 +213,31 @@ export function MatchReviewDialog({
   const [review, setReview] = useState<MatchReview | null>(null);
   const [error, setError] = useState(false);
   const [replayIndex, setReplayIndex] = useState<number | null>(null);
+  const [parallelIndex, setParallelIndex] = useState<number | null>(null);
+  const nodes = useMemo(() => {
+    if (!review) return [];
+    const problems = new Map(
+      extractTrainingProblems(review, file).map((problem) => [
+        problem.frameIndex,
+        problem,
+      ]),
+    );
+    return replayDecisionNodes(
+      file,
+      review.frames,
+      {
+        source: source ?? (file.ranked ? 'ai-ranked' : 'free'),
+        matchId: file.ranked?.id ?? `practice:${file.seed}`,
+        viewerSeat: review.viewerSeat,
+      },
+      practiceRound,
+      practiceStartIndex,
+    ).map((node) => ({
+      ...node,
+      problem: problems.get(node.sourceFrameIndex),
+    }));
+  }, [review, file, source, practiceRound, practiceStartIndex]);
+  const parallelNodes = useMemo(() => nodes.filter(hasAlternative), [nodes]);
   const [practiceNode, setPracticeNode] = useState<ReplayBranchNode | null>(
     null,
   );
@@ -212,6 +250,7 @@ export function MatchReviewDialog({
     setProgress(0);
     setError(false);
     setPracticeNode(null);
+    setParallelIndex(null);
     setBranch(null);
     void buildMatchReview(file, {
       viewerSeat,
@@ -231,37 +270,34 @@ export function MatchReviewDialog({
     return () => controller.abort();
   }, [file, viewerSeat, practiceRound, practiceStartIndex]);
   if (!container) return null;
+  if (parallelIndex !== null && parallelNodes[parallelIndex])
+    return (
+      <ParallelReview
+        nodes={parallelNodes}
+        initialIndex={parallelIndex}
+        onClose={() => setParallelIndex(null)}
+        onReplay={(index) => {
+          setParallelIndex(null);
+          setReplayIndex(index);
+        }}
+      />
+    );
   if (review && replayIndex !== null)
     return (
       <ReplayViewer
         key={replayIndex}
         file={file}
         frames={review.frames}
+        viewerSeat={review.viewerSeat}
+        source={source}
+        practiceRound={practiceRound}
+        practiceStartIndex={practiceStartIndex}
         initialIndex={replayIndex}
         onClose={() => setReplayIndex(null)}
       />
     );
   const rate = (value: number) =>
     `${review?.stats.rounds ? ((value / review.stats.rounds) * 100).toFixed(1) : '0.0'}%`;
-  const practiceFor = (decision: ReviewDecision) => {
-    if (!review || decision.frameIndex < practiceStartIndex) return null;
-    const problem = extractTrainingProblems(review, file).find(
-      (item) => item.frameIndex === decision.frameIndex,
-    );
-    if (!problem) return null;
-    const available = getReplayBranchAvailability(
-      file,
-      review,
-      {
-        source: source ?? (file.ranked ? 'ai-ranked' : 'free'),
-        matchId: file.ranked?.id ?? `practice:${file.seed}`,
-        viewerSeat: review.viewerSeat,
-      },
-      problem,
-      practiceRound,
-    );
-    return available.available ? available.node : null;
-  };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -395,23 +431,42 @@ export function MatchReviewDialog({
               })}
             </p>
             <div className="riichi-review-list">
-              {review.decisions.map((decision) => (
-                <DecisionCard
-                  key={decision.frameIndex}
-                  decision={decision}
-                  onReplay={() => setReplayIndex(decision.frameIndex)}
-                  onPractice={
-                    practiceFor(decision)
-                      ? () => {
-                          setPracticeNode(practiceFor(decision));
-                          setChoice(null);
-                          setRiichi(false);
-                        }
-                      : undefined
-                  }
-                />
-              ))}
+              {review.decisions.map((decision) => {
+                const node = nodes.find(
+                  (item) => item.sourceFrameIndex === decision.frameIndex,
+                );
+                const index = node ? parallelNodes.indexOf(node) : -1;
+                return (
+                  <DecisionCard
+                    key={decision.frameIndex}
+                    decision={decision}
+                    onReplay={() => setReplayIndex(decision.frameIndex)}
+                    onParallel={
+                      index >= 0 ? () => setParallelIndex(index) : undefined
+                    }
+                    onPractice={
+                      node
+                        ? () => {
+                            setPracticeNode(node);
+                            setChoice(null);
+                            setRiichi(false);
+                          }
+                        : undefined
+                    }
+                  />
+                );
+              })}
             </div>
+            {parallelNodes.length > 0 && (
+              <Button
+                variant="outline"
+                className="parallel-entry"
+                onClick={() => setParallelIndex(0)}
+              >
+                <GitBranch size={15} />
+                {t('parallel.browse')}
+              </Button>
+            )}
             {review.decisions.length === 0 && (
               <div className="riichi-review-empty">
                 <h3>{t('riichi.review.empty')}</h3>

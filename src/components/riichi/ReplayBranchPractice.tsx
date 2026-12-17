@@ -101,7 +101,7 @@ export function ReplayBranchPractice({ run: initialRun, onExit, onViewOriginal }
               </section>
             ))}
           </div>
-          <section className="space-y-2 rounded-xl border p-4 text-sm">
+          {node.problem && <section className="space-y-2 rounded-xl border p-4 text-sm">
             <h3 className="font-semibold">{t('riichi.branch.advice')}</h3>
             <p>{formatMessage(locale, node.problem.reasonTextKey, {
               tile: getTileLabel(node.problem.recommendedTile, locale),
@@ -113,7 +113,7 @@ export function ReplayBranchPractice({ run: initialRun, onExit, onViewOriginal }
               <div><dt className="text-muted-foreground">{t('riichi.branch.ukeire')}</dt><dd className="mt-1 font-semibold tabular-nums">{node.problem.explanation.ukeireDiff}</dd></div>
             </dl>
             <p className="text-xs leading-relaxed text-muted-foreground">{t('riichi.branch.adviceNote')}</p>
-          </section>
+          </section>}
           {error && <p role="alert" className="text-sm text-destructive">{t('riichi.branch.startError')}</p>}
           <div className="flex flex-wrap gap-2">
             <Button onClick={onExit}>{t('riichi.branch.changeChoice')}</Button>

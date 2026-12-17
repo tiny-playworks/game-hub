@@ -53,6 +53,8 @@ import {
   isReplayBranchChoiceLegal,
   type ReplayBranchRun,
 } from '@/lib/riichiReplayBranch';
+import { ParallelReview } from '@/components/riichi/ParallelReview';
+import { hasAlternative } from '@/lib/riichiParallel';
 import { ReplayBranchPractice } from '@/components/riichi/ReplayBranchPractice';
 import { ReplayViewer } from '@/pages/mahjong/japanese/components/ReplayViewer';
 import { RiichiTile } from '@/pages/mahjong/japanese/components/Tile';
@@ -145,6 +147,7 @@ function RiichiTrainingSession({
   const [activeReplayFrame, setActiveReplayFrame] = useState<number | null>(
     null,
   );
+  const [parallelOpen, setParallelOpen] = useState(false);
   const [activeBranch, setActiveBranch] = useState<ReplayBranchRun | null>(
     null,
   );
@@ -168,6 +171,7 @@ function RiichiTrainingSession({
         setDeclaredRiichi(false);
         setSubmitted(false);
         setActiveBranch(null);
+        setParallelOpen(false);
         setActiveReplayFrame(null);
         setBranchError(false);
         setReviewProgress(0);
@@ -266,6 +270,8 @@ function RiichiTrainingSession({
       <ReplayViewer
         file={replayFile}
         frames={review.frames}
+        viewerSeat={review.viewerSeat}
+        source={replaySummary?.source}
         initialIndex={activeReplayFrame}
         onClose={() => setActiveReplayFrame(null)}
       />
@@ -680,13 +686,40 @@ function RiichiTrainingSession({
             </p>
             {branchAvailability?.available ? (
               <>
-                <Button
-                  onClick={handleStartBranch}
-                  disabled={!branchChoiceLegal}
-                >
-                  <GitBranch className="mr-1.5 h-4 w-4" />
-                  {t('riichi.branch.start')}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={handleStartBranch}
+                    disabled={!branchChoiceLegal}
+                  >
+                    <GitBranch className="mr-1.5 h-4 w-4" />
+                    {t('riichi.branch.start')}
+                  </Button>
+                  {hasAlternative(branchAvailability.node) && (
+                    <Button
+                      className="parallel-entry"
+                      onClick={() => setParallelOpen(true)}
+                    >
+                      <GitBranch size={15} />
+                      {t('parallel.title')}
+                    </Button>
+                  )}
+                </div>
+                {parallelOpen && (
+                  <ParallelReview
+                    nodes={[branchAvailability.node]}
+                    initialIndex={0}
+                    initialChoice={
+                      selectedTile === null
+                        ? undefined
+                        : { tile: selectedTile, riichi: declaredRiichi }
+                    }
+                    onClose={() => setParallelOpen(false)}
+                    onReplay={(index) => {
+                      setParallelOpen(false);
+                      setActiveReplayFrame(index);
+                    }}
+                  />
+                )}
                 {!branchChoiceLegal && (
                   <p className="text-xs text-muted-foreground">
                     {t(

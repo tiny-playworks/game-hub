@@ -1,4 +1,5 @@
 import { getBaseTile } from '@/lib/mahjongRiichi';
+import { furitenDiscards } from '@/pages/mahjong/japanese/engine/hand';
 import { analyzeRiichiHand, preloadRiichiRules } from '@/lib/riichiRules';
 import {
   applyEvent,
@@ -91,7 +92,7 @@ function decisionAt(
     wind: state.roundWind,
     roundNumber: state.roundNumber,
     honba: state.honba,
-    turn: state.discardPiles[viewerSeat].length + 1,
+    turn: furitenDiscards(state, viewerSeat).length + 1,
     hand: [...state.hands[viewerSeat]],
     melds: state.melds[viewerSeat],
     played: tile,
@@ -240,7 +241,7 @@ export async function buildMatchReview(
               calls: state.melds[win.winner].filter(
                 (meld) => meld.type !== 'angang',
               ).length,
-              turn: state.discardPiles[win.winner].length + 1,
+              turn: furitenDiscards(state, win.winner).length + 1,
             })),
           });
         }

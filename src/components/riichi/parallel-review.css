@@ -1,0 +1,495 @@
+.riichi-replay-toolbar .parallel-entry,
+button.parallel-entry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #ffdb98;
+  border: 1px solid #f5cb86;
+  color: #242018;
+  font-weight: 700;
+  border-radius: 8px;
+}
+button.parallel-entry:hover {
+  background: #ffe7b9;
+  color: #17262b;
+}
+.parallel-dialog[data-riichi-theme] {
+  --ink: #f2f1e7;
+  --dim: #b6cad0;
+  --gold: #ffdb98;
+  --jade: #87e2cd;
+  --wire: #b3ced12d;
+  --riichi-tile-back-color: #376757;
+  width: min(900px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: block;
+  padding: 0;
+  color: var(--ink);
+  background: linear-gradient(115deg, #152e3c, #0c202e 60%, #102434);
+  border: 1px solid #c3aa766b;
+  border-radius: 20px;
+  box-shadow: 0 24px 90px #020912a6;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.parallel-dialog.parallel-playing {
+  width: min(1120px, calc(100vw - 16px));
+  background: #f6f1e7;
+  color: #172a3a;
+}
+.parallel-head,
+.parallel-caption,
+.parallel-record,
+.parallel-path header,
+.parallel-choice,
+.parallel-score,
+.parallel-summary,
+.parallel-foot,
+.parallel-head h2,
+.parallel-caption div,
+.parallel-head button,
+.parallel-content button:where(:not(.riichi-tile)),
+.parallel-track,
+.parallel-caption label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.parallel-head {
+  padding: 15px 24px;
+  border-bottom: 1px solid var(--wire);
+  background: #07182566;
+  color: var(--ink);
+}
+.parallel-playing .parallel-head {
+  background: #0e2634;
+}
+.parallel-head h2 {
+  font:
+    700 23px/1.3 'Noto Serif SC',
+    'Songti SC',
+    serif;
+  margin: 0 auto 0 0;
+  letter-spacing: 0.04em;
+}
+.parallel-head h2 svg,
+.parallel-detail b,
+.parallel-track b {
+  color: var(--gold);
+}
+.parallel-head select {
+  min-width: 0;
+  max-width: 55%;
+  color: var(--ink);
+  background: #1c3746;
+  border: 1px solid #87a5ae61;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color-scheme: dark;
+}
+.parallel-dialog button:not(:disabled) {
+  cursor: pointer;
+}
+.parallel-dialog button:focus-visible,
+.parallel-head select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.parallel-head button,
+.parallel-trace button {
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 7px;
+}
+.parallel-head button:hover,
+.parallel-trace button:not(:disabled):hover {
+  background: #ffffff12;
+}
+.parallel-content {
+  padding: 0 24px 20px;
+}
+.parallel-record,
+.parallel-caption,
+.parallel-score,
+.parallel-foot {
+  justify-content: space-between;
+}
+.parallel-record {
+  padding: 12px 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.parallel-record b {
+  margin: 0 4px;
+  color: var(--ink);
+}
+.parallel-record button,
+.parallel-summary button {
+  color: var(--gold);
+  font-size: 13px;
+  gap: 2px;
+}
+.parallel-felt {
+  container-type: inline-size;
+  padding: 14px 18px 21px;
+  background:
+    radial-gradient(ellipse at 50% 85%, #4b99a044, transparent 75%),
+    linear-gradient(135deg, #102f3da8, #13293670),
+    url('../../assets/venue/ink-cloth.webp') center/cover;
+  border: 1px solid #dabe8370;
+  box-shadow:
+    inset 0 0 0 4px #03152670,
+    inset 0 0 22px #00152191;
+  border-radius: 13px;
+}
+.parallel-caption strong {
+  font-size: 15px;
+}
+.parallel-caption label {
+  cursor: pointer;
+  gap: 7px;
+  color: var(--gold);
+  font-weight: 600;
+}
+.parallel-caption label:has(:disabled) {
+  color: var(--dim);
+  cursor: default;
+}
+.parallel-caption input {
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+}
+.parallel-hand {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: min(0.3cqw, 3px);
+  padding-top: 22px;
+}
+.parallel-hand .riichi-tile--hand {
+  --riichi-tile-width: min(6.8cqw, 51px);
+  --riichi-tile-height: calc(var(--riichi-tile-width) * 1.4);
+}
+.parallel-hand .riichi-tile--selected {
+  transform: translateY(-11px);
+}
+.parallel-hand .riichi-tile--selected .riichi-tile-rotator {
+  border-color: #fbc14b;
+  box-shadow:
+    0 0 0 2px #ffcf70,
+    0 7px #bf832b,
+    0 9px 18px #ffb4337a;
+}
+.parallel-hand > span {
+  display: flex;
+  align-items: flex-end;
+  margin-left: 1cqw;
+}
+.parallel-hand .riichi-tile--meld {
+  --riichi-tile-width: min(3.3cqw, 26px);
+  --riichi-tile-height: calc(var(--riichi-tile-width) * 1.4);
+}
+.parallel-paths,
+.parallel-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.parallel-paths {
+  margin-top: 15px;
+}
+.parallel-path {
+  --line: var(--jade);
+  padding: 14px 18px 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 32%, transparent);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--line) 10%, transparent),
+    #ffffff02
+  );
+}
+.parallel-path:last-child {
+  --line: var(--gold);
+}
+.parallel-path header {
+  color: var(--line);
+  font-weight: 600;
+  gap: 8px;
+}
+.parallel-path header b {
+  display: grid;
+  place-items: center;
+  height: 21px;
+  width: 21px;
+  border-radius: 6px;
+  background: var(--line);
+  color: #0d2430;
+  font-size: 13px;
+}
+.parallel-choice {
+  margin: 12px 0 14px;
+  gap: 14px;
+}
+.parallel-choice .riichi-tile--indicator {
+  --riichi-tile-width: 34px;
+  --riichi-tile-height: 48px;
+}
+.parallel-choice strong {
+  font-size: 17px;
+}
+.parallel-choice p,
+.parallel-foot p {
+  margin: 3px 0 0;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.parallel-score {
+  border-top: 1px solid var(--wire);
+  padding-top: 8px;
+  color: var(--dim);
+}
+.parallel-score strong {
+  color: var(--line);
+  font-size: 24px;
+  line-height: 1.25;
+}
+.parallel-summary {
+  min-height: 50px;
+  justify-content: center;
+  color: var(--dim);
+  font-size: 13px;
+  text-align: center;
+}
+.parallel-summary strong {
+  font-size: 20px;
+  color: var(--ink);
+}
+.parallel-trace {
+  border-block: 1px solid var(--wire);
+  padding: 8px 0 12px;
+}
+.parallel-trace .parallel-caption div {
+  gap: 4px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.parallel-trace .parallel-caption span {
+  min-width: 50px;
+  text-align: center;
+}
+.parallel-trace .parallel-caption {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.parallel-trace .parallel-fork {
+  margin-right: auto;
+  padding: 0 7px;
+  font-size: 12px;
+  color: var(--gold);
+  gap: 4px;
+}
+.parallel-steps button[data-fork] {
+  box-shadow: inset 0 -3px var(--gold);
+  background: #ffe6ad0e;
+}
+.parallel-trace button:disabled {
+  opacity: 0.35;
+}
+.parallel-track {
+  margin: 5px 0 8px;
+  gap: 4px;
+}
+.parallel-track > div:first-child,
+.parallel-steps button {
+  flex-direction: column;
+  display: flex;
+}
+.parallel-track > div:first-child {
+  width: 23px;
+  flex: none;
+}
+.parallel-track b,
+.parallel-steps button > span {
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.parallel-track b:first-child,
+.parallel-detail p:first-child b {
+  color: var(--jade);
+}
+.parallel-steps {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #819fa880 transparent;
+}
+.parallel-dialog .parallel-steps button {
+  gap: 0;
+  width: 39px;
+  flex: none;
+  padding: 2px;
+  color: #ffffff58;
+  border: 1px solid transparent;
+}
+.parallel-steps button[aria-pressed='true'] {
+  background: #ffe6ad16;
+  border-color: #ffdb98;
+}
+.parallel-steps button:focus-visible {
+  outline-offset: -2px;
+}
+.parallel-steps .riichi-tile--river {
+  --riichi-tile-width: 22px;
+  --riichi-tile-height: 30px;
+}
+.parallel-steps [data-riichi] .riichi-tile-rotator {
+  transform: translate(-50%, -50%) rotate(90deg);
+  border: 2px solid #f59e0b;
+}
+.parallel-detail p {
+  font-size: 13px;
+  color: var(--dim);
+  margin: 0;
+}
+.parallel-detail b {
+  margin-right: 8px;
+}
+.parallel-foot {
+  margin-top: 14px;
+  gap: 24px;
+}
+.parallel-foot p {
+  font-size: 12px;
+  max-width: 570px;
+}
+.parallel-foot button {
+  justify-content: center;
+  min-height: 42px;
+  flex: none;
+  padding: 0 16px;
+  border-radius: 9px;
+  background: var(--gold);
+  color: #242018;
+  font-weight: 700;
+}
+.parallel-foot button:disabled {
+  opacity: 0.45;
+}
+@media (max-width: 640px) {
+  .parallel-dialog[data-riichi-theme] {
+    width: calc(100vw - 12px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 14px;
+  }
+  .parallel-head {
+    padding: 10px 13px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .parallel-head h2 {
+    font-size: 19px;
+  }
+  .parallel-head select {
+    order: 3;
+    flex-basis: 100%;
+    max-width: 100%;
+    padding: 5px 8px;
+  }
+  .parallel-content {
+    padding: 0 11px 14px;
+  }
+  .parallel-record {
+    padding: 10px 0;
+    font-size: 12px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .parallel-record button {
+    font-size: 12px;
+  }
+  .parallel-felt {
+    padding: 10px 7px 15px;
+  }
+  .parallel-caption strong {
+    font-size: 13px;
+  }
+  .parallel-hand {
+    padding-top: 17px;
+  }
+  .parallel-hand .riichi-tile-rotator {
+    border-radius: 3px;
+  }
+  .parallel-paths,
+  .parallel-detail {
+    gap: 7px;
+  }
+  .parallel-paths {
+    margin-top: 10px;
+  }
+  .parallel-path {
+    padding: 9px;
+  }
+  .parallel-path header {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .parallel-choice {
+    gap: 7px;
+    margin: 10px 0 11px;
+  }
+  .parallel-choice strong {
+    font-size: 13px;
+  }
+  .parallel-choice p {
+    font-size: 11px;
+  }
+  .parallel-choice .riichi-tile--indicator {
+    --riichi-tile-width: 23px;
+    --riichi-tile-height: 33px;
+  }
+  .parallel-score {
+    flex-wrap: wrap;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .parallel-score strong {
+    font-size: 18px;
+  }
+  .parallel-summary {
+    min-height: 40px;
+    font-size: 12px;
+  }
+  .parallel-trace {
+    padding: 4px 0 10px;
+  }
+  .parallel-detail p {
+    font-size: 11px;
+  }
+  .parallel-foot {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .parallel-foot p {
+    font-size: 11px;
+  }
+  .parallel-foot button {
+    order: -1;
+  }
+  .parallel-dialog .parallel-steps button {
+    width: 34px;
+  }
+}

@@ -522,9 +522,6 @@
 .riichi-review-opponents small {
   color: var(--riichi-accent);
 }
-.riichi-review-decision > button {
-  margin-top: 12px;
-}
 .riichi-review-loading,
 .riichi-review-empty {
   padding: 60px 16px;
