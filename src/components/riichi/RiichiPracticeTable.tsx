@@ -25,6 +25,7 @@ import './riichi-practice.css';
 export interface RiichiPracticeTableProps {
   initialMatch: RiichiMatchState;
   viewerSeat?: number;
+  career?: boolean;
   title: string;
   objective?: string;
   onRoundEnd: (match: RiichiMatchState) => void;
@@ -39,6 +40,7 @@ const AI_DELAY_MS = 280;
 export function RiichiPracticeTable({
   initialMatch,
   viewerSeat = 0,
+  career = false,
   title,
   objective,
   onRoundEnd,
@@ -151,9 +153,9 @@ export function RiichiPracticeTable({
     <section className="practice-table" aria-label={title}>
       <header className="practice-header">
         <div>
-          <span className="practice-eyebrow">{t('practice.label')}</span>
+          <span className="practice-eyebrow">{career ? (locale === 'zh' ? '雀庄生涯' : 'Career') : t('practice.label')}</span>
           <h1>{title}</h1>
-          <p>{t('practice.isolated')}</p>
+          {!career && <p>{t('practice.isolated')}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
         {onMatchChange && !ended ? <button type="button" className="practice-button" onClick={() => setPaused((value) => !value)}>{t(paused ? 'arcade.resume' : 'arcade.pause')}</button> : null}
@@ -161,7 +163,7 @@ export function RiichiPracticeTable({
           stoppedRef.current = true;
           onMatchChange?.(latestRef.current);
           onExit();
-        }}>{t('practice.exit')}</button>
+        }}>{career ? (locale === 'zh' ? '返回路线' : 'Route') : t('practice.exit')}</button>
         </div>
       </header>
 

@@ -1,3 +1,4 @@
+import { Career } from '@/components/riichi/Career';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Sparkles } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -235,6 +236,9 @@ function JourneyPage() {
     return <main className="container flex min-h-[60vh] items-center justify-center px-4 text-muted-foreground">{t('journey.loading')}</main>;
   }
 
+  if (!stageParam && searchParams.get('career') === '1') {
+    return <Career owner={owner} ready={rulesReady} failed={loadFailed} />;
+  }
   return (
     <main className="venue-home lobby-page min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-8 sm:py-10">
@@ -298,6 +302,15 @@ function JourneyPage() {
             </div>
           </div>
         </section>
+
+        {!selectedStage && (
+          <Link className="tour-invite" to="/journey?career=1">
+            <span>{locale === 'zh' ? '雀庄生涯' : 'Career'}</span>
+            <strong>{locale === 'zh' ? '春潮来信' : 'Spring Letters'}</strong>
+            <small>{locale === 'zh' ? '三桌一程 · 双线决战 · 隐藏雀庄' : 'Three hands · Two paths · One secret table'}</small>
+            <ArrowRight size={20} />
+          </Link>
+        )}
 
         {loadFailed ? (
           <Card>
