@@ -20,6 +20,7 @@ export function settleRankedMatch(
   ticket: RankedTicket,
   scores: number[],
   forfeit = false,
+  startScores?: number[],
 ): RankedHistoryEntry | null {
   const state = getRankedState();
   const previous = state.history.find((entry) => entry.id === ticket.id);
@@ -54,6 +55,7 @@ export function settleRankedMatch(
       pt: applied.state.pt,
     },
     change: applied.change,
+    startScores,
     finalScores: [...scores],
     ranking: forfeit ? [...ranking.filter((seat) => seat !== 0), 0] : ranking,
     characterId: ticket.characterId,
@@ -100,5 +102,7 @@ function award(entry: RankedHistoryEntry): void {
       characterId: entry.characterId,
       opponents: entry.opponents,
       ranking: entry.ranking,
+      startScores: entry.startScores,
+      finalScores: entry.finalScores,
     });
 }

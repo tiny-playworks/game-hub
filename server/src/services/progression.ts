@@ -131,6 +131,7 @@ export function processOfflineRiichiReceipt(
       matchId: receipt.matchId,
       characterId: playerCharacterId,
       opponents: match.seatCharacters.slice(1) as string[],
+      startScores: match.roundStart.round.scores, finalScores: match.matchEnd!.finalScores,
       ranking,
     });
     return recordChallenges?.(match) ?? 0;

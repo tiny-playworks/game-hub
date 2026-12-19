@@ -202,6 +202,22 @@ describe('Whole-match affinity and legacy saves', () => {
       state.encountersByCharacter,
     );
   });
+  test('rival history preserves streaks, final-round swings and idempotence across reloads', () => {
+    for (let n=0;n<6;n++)
+      recordCharacterMatchFinish({...finish,matchId: 'rival-'+n,
+        startScores: [21000, 25000, 28000, 26000],
+        finalScores: [26000, 35000, 17000, 22000]});
+    recordCharacterMatchFinish({...finish,matchId:'rival-5'});
+    const saved = getPlayerCharacterState();
+    expect(saved.rivalries?.rin).toMatchObject({streak:6, comebacks:6});
+    expect(saved.rivalries?.rin.recent).toHaveLength(5);
+    expect(saved.rivalries?.koharu.streak).toBe(-6);
+    const next = recordCharacterMatchFinish({...finish,ranking:[2,0,1,3],
+      startScores:[30000,20000,25000,25000],finalScores:[26000,25000,26000,23000]});
+    expect(next.rivalries?.rin.streak).toBe(-1);
+    expect(next.rivalries?.rin.recent.at(-1)?.reversal).toBeUndefined();
+    expect(next.rivalries?.koharu.streak).toBe(1);
+  });
   test('finish-round keeps stats but gives no affinity', () => {
     updatePlayerCharacterState({ affinityByCharacter: { mio: 4 } });
     const result = recordRiichiProgressEvent('finish-round');

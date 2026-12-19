@@ -48,6 +48,8 @@ export interface HumanSeat {
 }
 
 export interface AiSeat {
+  /** A mid-match replacement is not a full opponent encounter. */
+  replacement?: boolean;
   type: 'ai';
   seatIndex: number;
   characterId: string;

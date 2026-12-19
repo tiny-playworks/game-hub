@@ -1,3 +1,4 @@
+import { RivalBoard } from '@/components/riichi/RivalBoard';
 import { BookOpen, Check, ChevronLeft, Play, ShieldCheck } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -22,6 +23,7 @@ type Props = {
   theme: RiichiThemeId;
   onThemeChange: (theme: RiichiThemeId) => void;
   onStart: () => void;
+  onChallenge?: (id:string) => Promise<void>;
   loadError: boolean;
   hasSaved: boolean;
   hasReplay: boolean;
@@ -39,6 +41,7 @@ export function RulesView({
   theme,
   onThemeChange,
   onStart,
+  onChallenge,
   loadError,
   hasSaved,
   hasReplay,
@@ -105,6 +108,7 @@ export function RulesView({
             <BookOpen aria-hidden="true" size={18} />
             {t('riichi.guide.title')}
           </button>
+          {onChallenge && <RivalBoard main={mainCharacterId} onChallenge={onChallenge} />}
         </section>
 
         <section

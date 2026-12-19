@@ -24,6 +24,7 @@ type Props = {
   timerClassName: string;
   isCurrentTurn: boolean;
   highlightedBase?: number | null;
+  rival?: boolean;
   character: CharacterDef;
   moment?: CharacterMoment;
 };
@@ -37,6 +38,7 @@ export function OpponentSeat({
   isCurrentTurn,
   highlightedBase = null,
   character,
+  rival,
   moment,
 }: Props) {
   const { locale, t } = useLocale();
@@ -75,7 +77,7 @@ export function OpponentSeat({
             )}
           />
           <div>
-            <strong>{t(character.nameKey)}</strong>
+            <strong>{t(character.nameKey)}{rival && <span className="duel-mark">{locale === 'zh' ? '宿敌' : 'Rival'}</span>}</strong>
             {aiLevel ? (
               <span className="riichi-ai-level">
                 {t(`riichi.settings.${aiLevel}`)}

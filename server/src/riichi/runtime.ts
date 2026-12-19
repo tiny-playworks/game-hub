@@ -17,6 +17,7 @@ export async function prepareRiichiRuntime(): Promise<void> {
 export function nextServerAiEvent(
   match: RiichiMatchState,
   isAiSeat: ((seat: number) => boolean) | boolean = false,
+  familySeat?: (seat: number) => { characterId: string; aiLevel: RiichiMatchState['seatAiLevels'][number] } | undefined,
 ): RiichiEvent | null {
   if (match.status !== 'playing') return null;
   const round = match.round;
@@ -27,8 +28,9 @@ export function nextServerAiEvent(
 
   const seat = getPendingSeats(round).find((pending) => predicate(pending));
   if (seat === undefined) return null;
-  const level = match.seatAiLevels[seat];
-  const characterId = match.seatCharacters[seat];
+  const ai = familySeat?.(seat);
+  const level = ai?.aiLevel ?? match.seatAiLevels[seat];
+  const characterId = familySeat ? ai?.characterId : match.seatCharacters[seat];
   const style = characterId ? getCharacterById(characterId).style : undefined;
   if (round.phase === 'discard')
     return decideAiTurn(round, seat, level, style, match.rules);

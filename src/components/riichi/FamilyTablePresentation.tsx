@@ -1,3 +1,4 @@
+import { signature } from '@/lib/rivalLines';
 import { useEffect } from 'react';
 import { useLocale } from '@/contexts/LocaleContext';
 import { usePlayerProfile } from '@/hooks/usePlayerProfile';
@@ -8,11 +9,12 @@ import { normalizeRoomAppearance } from '../../../shared/contracts/roomAppearanc
 import type { PlayerViewSnapshot, RoomPresentationEvent, PlayerSeatPrivateState } from '../../../shared/contracts/room';
 import { RiichiEventArtwork, type RiichiEventActor } from './RiichiEventArtwork';
 
-function actorFor(seat: PlayerSeatPrivateState, t: (key: string) => string): RiichiEventActor {
+function actorFor(seat: PlayerSeatPrivateState, t: (key: string) => string, kind: 'riichi' | 'win', zh: boolean): RiichiEventActor {
   const identity = seat.identity;
   return {
     name: identity.type === 'ai' && identity.characterId ? t(getCharacterById(identity.characterId).nameKey) : identity.name,
     characterId: identity.type === 'ai' ? identity.characterId : undefined,
+    line: identity.type === 'ai' && identity.characterId ? signature(identity.characterId, kind, zh) : undefined,
     avatarPresetId: identity.avatarPresetId,
   };
 }
@@ -22,7 +24,7 @@ export function FamilyRiichiToast({ view, event, onComplete }: {
   event: RoomPresentationEvent;
   onComplete: (id: string) => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { riichiSettings } = usePlayerProfile();
   const reduced = useReducedMotion();
   const appearance = normalizeRoomAppearance(view.seats[event.seat]?.appearance);
@@ -37,7 +39,7 @@ export function FamilyRiichiToast({ view, event, onComplete }: {
   return <aside className="family-event-toast" aria-live="polite">
     <RiichiEventArtwork key={event.id} mode={mode} layout="table" kind="riichi"
       effectId={appearance.riichiEffect} title={t('riichi.cutin.riichi')}
-      actor={actorFor(view.seats[event.seat], t)} onComplete={() => onComplete(event.id)} />
+      actor={actorFor(view.seats[event.seat], t, 'riichi', locale === 'zh')} onComplete={() => onComplete(event.id)} />
     <button type="button" className="family-event-skip" onClick={() => onComplete(event.id)}>{t('riichi.presentation.skip')}</button>
   </aside>;
 }
@@ -48,7 +50,7 @@ export function FamilyWinCelebration({ view, event, liveResult, onComplete }: {
   liveResult: boolean;
   onComplete: (id: string) => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { riichiSettings } = usePlayerProfile();
   const reduced = useReducedMotion();
   const result = view.result;
@@ -68,7 +70,7 @@ export function FamilyWinCelebration({ view, event, liveResult, onComplete }: {
     <RiichiEventArtwork key={event?.id ?? 'restored-result'} mode={mode} layout="result" kind="win"
       effectId={appearance.winEffect} still={!event}
       title={t(winner.isTsumo ? 'riichi.cutin.tsumo' : 'riichi.cutin.ron')}
-      actor={actorFor(view.seats[winner.winner], t)}
+      actor={actorFor(view.seats[winner.winner], t, 'win', locale === 'zh')}
       onComplete={event ? () => onComplete(event.id) : undefined} />
     {event && <button type="button" className="family-event-skip" onClick={() => onComplete(event.id)}>{t('riichi.presentation.skip')}</button>}
   </div>;

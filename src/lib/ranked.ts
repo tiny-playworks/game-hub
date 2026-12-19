@@ -79,6 +79,7 @@ export interface RankedHistoryEntry {
   before: RankPoints;
   after: RankPoints;
   change: 'up' | 'down' | null;
+  startScores?: number[];
   finalScores: number[];
   ranking: number[];
   characterId: string;
@@ -236,6 +237,8 @@ export function normalizeRankedState(value: unknown): RankedState {
       after: rankOf(item.after ?? current),
       change:
         item.change === 'up' || item.change === 'down' ? item.change : null,
+      startScores: Array.isArray(item.startScores) && item.startScores.length === 4 &&
+        item.startScores.every(Number.isSafeInteger) ? item.startScores : undefined,
       finalScores:
         Array.isArray(item.finalScores) &&
         item.finalScores.length === 4 &&

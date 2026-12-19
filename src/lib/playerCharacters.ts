@@ -1,3 +1,4 @@
+import { normalizeRivalry, recordDuel, type Rivalry } from './riichiRivalry';
 import { appendGrowthFeedItem } from '@/lib/growthFeed';
 import { getPlayerStats } from '@/lib/playerStats';
 import { gameStorage } from '@/lib/storage';
@@ -24,6 +25,7 @@ export interface CharacterStyle {
   valueBias: number;
   flushBias: number;
   comebackBias?: number;
+  preferDama?: boolean;
 }
 
 export const CHARACTER_LINE_TRIGGERS = [
@@ -89,6 +91,7 @@ export interface PlayerCharacterState {
     string,
     { matches: number; playerAbove: number }
   >;
+  rivalries?: Record<string, Rivalry>;
   rewardedMatchIds: string[];
   updatedAt: number;
 }
@@ -156,13 +159,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     accent: 'from-orange-200 via-amber-100 to-rose-100',
     rankBand: 'novice',
     style: {
-      callAggression: 0.9,
-      riichiAggression: 0.65,
-      defenseBias: 0.1,
-      valueBias: 0.2,
+      callAggression: 0.68,
+      riichiAggression: 0.96,
+      defenseBias: 0.2,
+      valueBias: 0.3,
       flushBias: 0.15,
     },
-    styleTagKeys: ['character.tag.beginner', 'character.tag.calls'],
+    styleTagKeys: ['character.tag.riichi', 'character.tag.calls'],
     unlockRule: { type: 'default', target: 0 },
   }),
   defineCharacter({
@@ -172,13 +175,13 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     accent: 'from-amber-200 via-orange-100 to-rose-100',
     rankBand: 'novice',
     style: {
-      callAggression: 0.2,
-      riichiAggression: 0.4,
-      defenseBias: 0.9,
-      valueBias: 0.45,
-      flushBias: 0.2,
+      callAggression: 0.32,
+      riichiAggression: 0.51,
+      defenseBias: 0.55,
+      valueBias: 0.52,
+      flushBias: 0.24,
     },
-    styleTagKeys: ['character.tag.defense'],
+    styleTagKeys: ['character.tag.balanced', 'character.tag.closed'],
     unlockRule: {
       type: 'default',
       target: 0,
@@ -247,13 +250,14 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     accent: 'from-rose-200 via-red-100 to-amber-100',
     rankBand: 'expert',
     style: {
-      callAggression: 0.15,
-      riichiAggression: 1,
-      defenseBias: 0.3,
-      valueBias: 0.6,
-      flushBias: 0.2,
+      callAggression: 0.18,
+      riichiAggression: 0.78,
+      defenseBias: 0.42,
+      valueBias: 0.98,
+      flushBias: 0.35,
+      comebackBias: 0.95,
     },
-    styleTagKeys: ['character.tag.riichi'],
+    styleTagKeys: ['character.tag.value', 'character.tag.comeback'],
     unlockRule: { type: 'rank-band', target: 'expert' },
   }),
   defineCharacter({
@@ -279,13 +283,14 @@ export const CHARACTER_DEFS: CharacterDef[] = [
     accent: 'from-slate-300 via-indigo-100 to-violet-100',
     rankBand: 'saint',
     style: {
-      callAggression: 0.45,
-      riichiAggression: 0.7,
-      defenseBias: 0.85,
-      valueBias: 0.8,
-      flushBias: 0.55,
+      callAggression: 0.24,
+      riichiAggression: 0.12,
+      preferDama: true,
+      defenseBias: 0.98,
+      valueBias: 0.7,
+      flushBias: 0.45,
     },
-    styleTagKeys: ['character.tag.reading', 'character.tag.balanced'],
+    styleTagKeys: ['character.tag.defense', 'character.tag.reading'],
     unlockRule: { type: 'rank-band', target: 'saint' },
   }),
 ];
@@ -399,6 +404,7 @@ export function normalizePlayerCharacterState(
     ? (parsed.activeCharacterId as string)
     : defaults.activeCharacterId;
   const rewardStageByCharacter: Record<string, number> = {};
+  const rivalries: Record<string, Rivalry> = {};
   const encountersByCharacter: PlayerCharacterState['encountersByCharacter'] =
     {};
   for (const character of CHARACTER_DEFS) {
@@ -408,6 +414,8 @@ export function normalizePlayerCharacterState(
     );
     const encounters = parsed.encountersByCharacter?.[character.id];
     const matches = safeAffinity(encounters?.matches);
+    const rivalry = normalizeRivalry(parsed.rivalries?.[character.id], matches);
+    if (rivalry) rivalries[character.id] = rivalry;
     encountersByCharacter[character.id] = {
       matches,
       playerAbove: Math.min(matches, safeAffinity(encounters?.playerAbove)),
@@ -421,6 +429,7 @@ export function normalizePlayerCharacterState(
     affinityByCharacter,
     rewardStageByCharacter,
     encountersByCharacter,
+    rivalries,
     encounteredCharacterIds: CHARACTER_DEFS.filter(
       (character) =>
         (Array.isArray(parsed.encounteredCharacterIds) &&
@@ -624,14 +633,19 @@ export function markCharactersEncountered(ids: string[]): void {
 export function recordCharacterMatchFinish(input: {
   matchId: string;
   characterId: string;
-  opponents: string[];
+  opponents: (string | null)[];
   ranking: number[];
+  startScores?: number[];
+  finalScores?: number[];
+  family?: boolean;
+  encountersOnly?: boolean;
 }): PlayerCharacterState {
   const current = getPlayerCharacterState();
   if (!input.matchId || current.rewardedMatchIds.includes(input.matchId))
     return current;
   const affinity = { ...current.affinityByCharacter };
   const encounters = { ...current.encountersByCharacter };
+  const rivalries = { ...current.rivalries };
   const playerPlace = input.ranking.indexOf(0);
   const validIds = new Set(CHARACTER_DEFS.map((character) => character.id));
   if (
@@ -642,14 +656,15 @@ export function recordCharacterMatchFinish(input: {
     input.ranking.some((seat) => ![0, 1, 2, 3].includes(seat))
   )
     return current;
-  affinity[input.characterId] = (affinity[input.characterId] ?? 0) + 2;
+  if (!input.encountersOnly) affinity[input.characterId] = (affinity[input.characterId] ?? 0) + 2;
   const opponents = new Set<string>();
   input.opponents.slice(0, 3).forEach((id, index) => {
-    if (!validIds.has(id) || id === input.characterId || opponents.has(id))
+    if (!id || !validIds.has(id) || (!input.family && id === input.characterId) || opponents.has(id))
       return;
     opponents.add(id);
     const above = playerPlace < input.ranking.indexOf(index + 1);
-    affinity[id] = (affinity[id] ?? 0) + 1 + Number(above);
+    rivalries[id] = recordDuel(rivalries[id], above, index + 1, input);
+    if (!input.encountersOnly && id !== input.characterId) affinity[id] = (affinity[id] ?? 0) + 1 + Number(above);
     const previous = encounters[id] ?? { matches: 0, playerAbove: 0 };
     encounters[id] = {
       matches: previous.matches + 1,
@@ -659,6 +674,7 @@ export function recordCharacterMatchFinish(input: {
   const state = updatePlayerCharacterState({
     affinityByCharacter: affinity,
     encountersByCharacter: encounters,
+    rivalries,
     encounteredCharacterIds: [
       ...new Set([
         ...current.encounteredCharacterIds,

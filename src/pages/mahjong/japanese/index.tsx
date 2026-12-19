@@ -657,6 +657,7 @@ function SelfSeat({
 }
 
 type RiichiTableProps = {
+  rivalId?: string;
   seatCharacters: RiichiSeatCharacters;
   seatAiLevels: RiichiSeatAiLevels;
   playerCharacterId: string;
@@ -705,6 +706,7 @@ function TableShortcuts() {
 }
 
 function RiichiTable({
+  rivalId,
   seatCharacters,
   seatAiLevels,
   playerCharacterId,
@@ -752,6 +754,7 @@ function RiichiTable({
       timerClassName=""
       isCurrentTurn={bag.decisionSeat === seat}
       highlightedBase={highlightedBase}
+      rival={seatCharacters[seat] === rivalId}
       character={getCharacterById(seatCharacters[seat])}
       moment={moments.find((moment) => moment.seat === seat)}
     />
@@ -1037,7 +1040,14 @@ const GameMahjongJapanese = () => {
     },
   });
 
-  const startDesktopGame = async () => {
+  const sessionId = useRiichiStore((s) => s.sessionId);
+  const [duel, setDuel] = useState<{sessionId:string;id:string} | null>(() => {
+    try { return JSON.parse(sessionStorage.getItem('riichi-duel') ?? 'null'); } catch { return null; }
+  });
+  const rival = duel && duel.sessionId === sessionId ? duel.id : undefined;
+  const startDesktopGame = async (rivalId?:string) => {
+    if (rivalId && hasResumableMatch() && !window.confirm(locale === 'zh'
+      ? '开始挑战将替换当前自由场存档。继续吗？' : 'Replace your current free game with this challenge?')) return;
     if (!await confirmRankedExit(t)) return;
     if (isRanked) {
       navigate('/');
@@ -1052,8 +1062,15 @@ const GameMahjongJapanese = () => {
       setLoadError(false);
       await startGame({
         rules: { aiLevel: riichiSettings.aiLevel },
-        opponentSelection: opponents,
+        opponentSelection: rivalId ? [rivalId, ...opponents.slice(1).map(id => id === rivalId ? null : id)] as OpponentSelection : opponents,
       });
+      const current = useRiichiStore.getState();
+      const target = rivalId && current.match?.seatCharacters.includes(rivalId) ? {sessionId:current.sessionId,id:rivalId} : null;
+      setDuel(target);
+      try {
+        if (target) sessionStorage.setItem('riichi-duel', JSON.stringify(target));
+        else sessionStorage.removeItem('riichi-duel');
+      } catch { /* The current page still remembers the challenge. */ }
     } catch {
       setLoadError(true);
     }
@@ -1156,7 +1173,8 @@ const GameMahjongJapanese = () => {
           onMatchLengthChange={setMatchLength}
           theme={theme}
           onThemeChange={setTheme}
-          onStart={startDesktopGame}
+          onChallenge={startDesktopGame}
+          onStart={() => void startDesktopGame()}
           loadError={loadError}
           hasSaved={hasResumableMatch()}
           hasReplay={loadLastReplay() !== null}
@@ -1200,7 +1218,7 @@ const GameMahjongJapanese = () => {
               .filter((event) => 'seat' in event && event.seat === 0).length ??
             0
           }
-          onStart={startDesktopGame}
+          onStart={() => void startDesktopGame()}
           onUndo={() => {
             setRiichiSelection(null);
             undo();
@@ -1220,6 +1238,7 @@ const GameMahjongJapanese = () => {
           <TableContextPanel game={game} />
           <div className="riichi-table-zone">
             <RiichiTable
+              rivalId={rival}
               seatCharacters={match.seatCharacters}
               seatAiLevels={match.seatAiLevels}
               playerCharacterId={playerCharacterId}
@@ -1327,7 +1346,8 @@ const GameMahjongJapanese = () => {
               matchEnd={match.matchEnd}
               moments={moments}
               roundProgressSummary={roundProgressSummary}
-              onRestart={startDesktopGame}
+              rivalId={rival}
+              onRestart={() => void startDesktopGame(rival)}
               homeLabel={t('common.backHome')}
               replayFile={toReplayFile(match)}
             />

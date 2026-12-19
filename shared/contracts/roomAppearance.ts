@@ -18,5 +18,11 @@ export function normalizeRoomAppearance(raw?: Partial<RoomAppearance> | null): R
 }
 
 export function characterRoomAppearance(characterId?: string): RoomAppearance {
-  return normalizeRoomAppearance({ winEffect: `win-${characterId}` });
+  const effects: Record<string, string> = {
+    mio: 'riichi-sakura', koharu: 'riichi-sparks', yoru: 'riichi-ink', aya: 'riichi-lightning',
+  };
+  return normalizeRoomAppearance({
+    riichiEffect: effects[characterId ?? ''],
+    winEffect: characterId === 'koharu' ? 'win-fireworks' : `win-${characterId}`,
+  });
 }

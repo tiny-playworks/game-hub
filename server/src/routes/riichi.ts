@@ -252,7 +252,7 @@ export function registerRiichiRoutes(app: FastifyInstance, db: DatabaseSync): vo
         applyProgress(step.effects);
         if (step.match.status === 'matchEnd' && step.match.matchEnd) {
           if (step.match.ranked) {
-            if (!settleRankedMatch(step.match.ranked, step.match.matchEnd.finalScores))
+            if (!settleRankedMatch(step.match.ranked, step.match.matchEnd.finalScores, false, step.match.roundStart.round.scores))
               throw apiError(409, 'RANKED_MATCH_CONFLICT');
           } else {
             recordRiichiMatchFinish(step.match.matchEnd.ranking.indexOf(0) + 1,
@@ -260,6 +260,7 @@ export function registerRiichiRoutes(app: FastifyInstance, db: DatabaseSync): vo
             recordCharacterMatchFinish({ matchId: row.match_id,
               characterId: row.player_character_id,
               opponents: step.match.seatCharacters.slice(1) as string[],
+          startScores: step.match.roundStart.round.scores, finalScores: step.match.matchEnd!.finalScores,
               ranking: step.match.matchEnd.ranking });
           }
           if (row.challenge_eligible === 1) {

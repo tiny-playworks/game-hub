@@ -352,6 +352,11 @@ function shouldDeclareRiichi(
   if (legalDamaCopies === 0) return true;
   damaPoints /= waitRemaining;
   riichiPoints /= waitRemaining;
+  // A flexible tenpai protects a lead without locking the hand. Keep the
+  // riichi option if a wait has no yaku or a higher score can change placement.
+  if (style?.preferDama && legalDamaCopies >= waitRemaining &&
+      state.scores.every((points, index) => index === seat || state.scores[seat] > points) &&
+      (damaPoints >= 2000 || totalThreat(state, seat, level) > 0)) return false;
   if (isAdvanced(level)) {
     const position = positionOutlook(state, seat, damaPoints, rules);
     if (level === 'expert' && position.allLast && position.place > 0) {

@@ -1,9 +1,10 @@
+import { CharacterPortraitSlot } from '@/components/characters/CharacterPortraitSlot';
+import { reunion, streakText } from '@/lib/rivalLines';
 import { LeaveTable } from '@/components/household/LeaveTable';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  Bot,
   CheckCircle2,
   Crown,
   Play,
@@ -17,27 +18,17 @@ import { ConnectionNotice } from '@/components/household/ConnectionNotice';
 import { FamilyTable } from '@/components/riichi/FamilyTable';
 import { FamilyRiichiToast, FamilyWinCelebration } from '@/components/riichi/FamilyTablePresentation';
 import { useLocale } from '@/contexts/LocaleContext';
-import { useCosmetics } from '@/hooks/useCosmetics';
+import { useCosmetics, useCharacters } from '@/hooks/useCosmetics';
 import { useFamilyPresentation } from '@/hooks/useFamilyPresentation';
 import { useRoomClient } from '@/lib/household/roomClient';
 import { formatMessage } from '@/lib/i18n';
-import { getCharacterById } from '@/lib/playerCharacters';
+import { CHARACTER_DEFS, getCharacterById } from '@/lib/playerCharacters';
 import {
   usePlayerSeatView,
 } from '@/pages/mahjong/japanese/usePlayerSeatView';
 import type { PlayerSeatPrivateState, RoomSeat } from '../../shared/contracts/room';
 
-const AI_CANDIDATES = [
-  { id: 'aoi', name: '葵' },
-  { id: 'mio', name: '澪' },
-  { id: 'rin', name: '凛' },
-  { id: 'sora', name: '空' },
-  { id: 'koharu', name: '小春' },
-  { id: 'chitose', name: '千岁' },
-  { id: 'tsubaki', name: '椿' },
-  { id: 'kuro', name: '黑' },
-  { id: 'shiro', name: '白' },
-];
+const AI_DEFAULTS = ['aoi', 'mio', 'rin', 'sora'];
 
 export default function FamilyRoom() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -46,6 +37,8 @@ export default function FamilyRoom() {
   const household = useOptionalHousehold();
   const { equipped } = useCosmetics();
   const currentMember = household?.currentMember;
+  const [picks, setPicks] = useState<Record<number, string>>({});
+  const { rivalries } = useCharacters();
   const seatName = (identity: PlayerSeatPrivateState['identity']) =>
     identity.type === 'ai' && identity.characterId
       ? t(getCharacterById(identity.characterId).nameKey)
@@ -284,6 +277,11 @@ export default function FamilyRoom() {
           {room.seats.map((seat: RoomSeat, index: number) => {
             const wind = windName(index);
             const isMe = mySeatIndex === index;
+            const canEdit = isHost && !room.cup?.completedMatches;
+            const candidates = CHARACTER_DEFS.filter(c =>
+              !room.seats.some(other => other.type === 'ai' && other.characterId === c.id));
+            const selected = [picks[index], AI_DEFAULTS[index]].find(id => candidates.some(c => c.id === id)) ?? candidates[0]?.id;
+            const history = seat.type === 'ai' && mySeatIndex >= 0 ? rivalries?.[seat.characterId] : undefined;
 
             return (
               <div
@@ -344,20 +342,22 @@ export default function FamilyRoom() {
                 ) : seat.type === 'ai' ? (
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
-                        <Bot className="h-5 w-5" />
-                      </div>
+                      <CharacterPortraitSlot character={getCharacterById(seat.characterId)} size="sm"
+                        label={t(getCharacterById(seat.characterId).nameKey)} />
                       <div>
                         <span className="font-semibold text-sm block">
-                          AI·{t(getCharacterById(seat.characterId).nameKey)}
+                          AI · {t(getCharacterById(seat.characterId).nameKey)} · {t(getCharacterById(seat.characterId).styleTagKeys[0])}
                         </span>
                         <span className="text-xs text-muted-foreground capitalize">
                           {formatMessage(locale, 'family.room.difficulty', { level: t(`family.ai.${seat.aiLevel}`) })}
                         </span>
+                        {history && <p className="mt-1 text-xs text-primary">
+                          {streakText(history, locale === 'zh')} · {reunion(seat.characterId, history, locale === 'zh')}
+                        </p>}
                       </div>
                     </div>
 
-                    {isHost && (
+                    {canEdit && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -368,7 +368,7 @@ export default function FamilyRoom() {
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between py-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 py-1">
                     <span className="text-sm text-muted-foreground/70">
                       {t('family.room.empty')}
                     </span>
@@ -387,21 +387,16 @@ export default function FamilyRoom() {
                           {t('family.room.sit')}
                         </Button>
                       )}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          const candidate =
-                            AI_CANDIDATES[index % AI_CANDIDATES.length].id;
-                          fillAi(
-                            index,
-                            candidate,
-                            room.settings.defaultAiLevel,
-                          );
-                        }}
-                      >
-                        {t('family.room.addAi')}
-                      </Button>
+                      {canEdit && selected && <>
+                        <select aria-label={locale === 'zh' ? `席位 ${index + 1} 的 AI 对手` : `AI for seat ${index + 1}`}
+                          className="h-11 max-w-40 rounded-lg border bg-card px-2 text-sm"
+                          value={selected} onChange={e => setPicks({...picks,[index]:e.target.value})}>
+                          {candidates.map(c=><option key={c.id} value={c.id}>{t(c.nameKey)} · {t(c.styleTagKeys[0])}</option>)}
+                        </select>
+                        <Button variant="outline" size="sm" onClick={() => fillAi(index,selected,room.settings.defaultAiLevel)}>
+                          {t('family.room.addAi')}
+                        </Button>
+                      </>}
                     </div>
                   </div>
                 )}

@@ -1,0 +1,185 @@
+.duel-board {
+  --duel-gold: #f1d59a;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: 26px;
+  padding: 0 22px 21px;
+  border: 1px solid #e0c58566;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 83% 60%, #346263 0%, transparent 55%),
+    linear-gradient(110deg, #0c2431, #102b34);
+  color: #fff6e5;
+  max-width: 610px;
+  box-shadow:
+    inset 0 0 0 4px #102b3450,
+    0 12px 40px #03121633;
+}
+.duel-heading,
+.duel-heading div,
+.duel-heading button,
+.duel-go,
+.duel-verdict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.duel-heading {
+  height: 50px;
+  color: var(--duel-gold);
+  font-size: 14px;
+  letter-spacing: 2px;
+  border-bottom: 1px solid #f5ca7d40;
+}
+.duel-heading div {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+.duel-heading button {
+  justify-content: center;
+  min-width: 38px;
+  height: 40px;
+  border-radius: 5px;
+}
+.duel-heading button:hover {
+  background: #ffffff20;
+}
+.duel-portrait {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  top: 51px;
+  width: 42%;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, transparent, #000 28%);
+}
+.duel-portrait > [role='img'] {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 7/10;
+  border-radius: 0;
+  border: none;
+  position: absolute;
+  top: 0;
+}
+.duel-info {
+  width: 70%;
+  text-shadow: 0 1px 5px #071b23;
+}
+.duel-info h2 {
+  margin: 14px 0 5px;
+  font:
+    600 28px/1.3 'Noto Serif SC',
+    serif;
+}
+.duel-info h2 small,
+.duel-info > small {
+  display: inline-block;
+  font: 400 12px/1.5 system-ui;
+  color: #d1e1dd;
+}
+.duel-info h2 small {
+  color: var(--duel-gold);
+  margin-left: 6px;
+}
+.duel-info p {
+  font-size: 15px;
+  line-height: 1.7;
+  margin-bottom: 9px;
+}
+.duel-form {
+  font-size: 13px;
+  color: #c0deda;
+  font-variant-numeric: tabular-nums;
+}
+.duel-board .duel-go {
+  margin: 16px 0 5px;
+  border-radius: 5px;
+  padding: 10px 18px;
+  min-height: 44px;
+  background: var(--duel-gold);
+  color: #142a33;
+  font-weight: 700;
+  gap: 20px;
+  text-shadow: none;
+}
+.duel-go:hover {
+  filter: brightness(1.08);
+}
+.duel-verdict {
+  flex-wrap: wrap;
+  background: #183c40;
+  color: #fae4ad;
+  padding: 14px;
+  margin: 12px 0;
+  border-radius: 8px;
+}
+.duel-verdict[data-win='false'] {
+  background: #453239;
+}
+.duel-history {
+  margin-top: 18px;
+  font-size: 14px;
+}
+.duel-history li {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 6px;
+  padding: 9px 0;
+  border-bottom: 1px solid #96846140;
+  font-size: 13px;
+}
+.duel-history li span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.duel-history li strong {
+  color: var(--destructive);
+}
+.duel-history li strong[data-win='true'] {
+  color: var(--primary);
+}
+.duel-history small {
+  display: block;
+  margin-top: 8px;
+  opacity: 0.8;
+}
+@media (max-width: 600px) {
+  .duel-board {
+    padding: 0 14px 14px;
+    margin-top: 16px;
+  }
+  .duel-info {
+    width: 66%;
+  }
+  .duel-info p {
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .duel-info h2 {
+    font-size: 23px;
+  }
+  .duel-portrait {
+    width: 48%;
+  }
+  .duel-portrait > [role='img'] {
+    min-height: 100%;
+    top: 0;
+  }
+  .duel-board .duel-go {
+    margin-top: 10px;
+  }
+}
+
+.riichi-character-heading .duel-mark {
+  margin-inline-start: 5px;
+  font-size: 11px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: #80382b;
+  color: #fff2cc;
+  white-space: nowrap;
+}

@@ -1,3 +1,4 @@
+import { RivalVerdict } from '../src/components/riichi/RivalBoard';
 import { expect, rs, test } from 'rstack/test';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -117,4 +118,12 @@ test('关闭演出仅显示简洁卡片，不显示手牌或特效', () => {
   expect(document.querySelector('.riichi-win-tier')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '下一局' }));
   expect(next).toHaveBeenCalledTimes(1);
+});
+
+test('宿敌挑战沿用结算顺位，同点时也能区分胜负',()=>{
+ const result = (ranking:number[]) => <LocaleProvider><RivalVerdict id="yoru" ranking={ranking} scores={[25000,25000,28000,22000]} characters={[null,'yoru','aya','mio']}/></LocaleProvider>;
+ const ui=render(result([2,0,1,3]));
+ expect(ui.container.querySelector('.duel-verdict')?.getAttribute('data-win')).toBe('true');
+ ui.rerender(result([2,1,0,3]));
+ expect(ui.container.querySelector('.duel-verdict')?.getAttribute('data-win')).toBe('false');
 });

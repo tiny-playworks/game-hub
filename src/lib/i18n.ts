@@ -1419,9 +1419,9 @@ const messages: Record<Locale, Record<string, string>> = {
     'character.tagline.mahiru': '今天的手牌，只想留一种颜色。',
     'character.tagline.yoru': '牌河已经说得够多了。',
     'character.bio.koharu':
-      '刚学会麻将的元气新人。看到能鸣的牌就忍不住伸手，输了也笑着约下一局。',
+      '元气十足的新人。能鸣就想抢先一步，门清听牌更爱第一个喊立直。',
     'character.bio.mio':
-      '冷静理性的常客。先理顺手牌，再观察牌河；宁可少赢一点，也不轻易冒险。',
+      '冷静理性的常客。先理顺手牌，再观察牌河，根据点差拿捏攻守。',
     'character.bio.rin':
       '急性子的速攻派。吃碰之间抢下节奏，用连绵的巡目压力让对手来不及准备。',
     'character.bio.chitose':
@@ -1429,11 +1429,11 @@ const messages: Record<Locale, Record<string, string>> = {
     'character.bio.sora':
       '重视节奏与打点的沉着牌手。不急着小和，愿意为更有分量的一手耐心等待。',
     'character.bio.aya':
-      '喜欢冒险的大姐姐。听牌就想立直，把悬念留给下一次摸牌，也留给同桌的人。',
+      '喜欢冒险的大姐姐。落后时舍不得手里的宝牌，总想做一手大牌翻盘。',
     'character.bio.mahiru':
       '偏爱一色的画家。从混一色到清一色，手牌和牌河都是她缓缓铺开的画布。',
     'character.bio.yoru':
-      '雀庄里少言的传说。读牌、进攻与防守收放自如，往往在你察觉之前就做出了选择。',
+      '雀庄里少言的传说。习惯从牌河读出危险，领先时常常悄悄默听。',
     'character.tag.beginner': '随性新手',
     'character.tag.calls': '爱鸣牌',
     'character.tag.defense': '稳健防守',
@@ -3850,9 +3850,9 @@ const messages: Record<Locale, Record<string, string>> = {
     'character.tagline.mahiru': "Just one color for today's hand.",
     'character.tagline.yoru': 'The discards have said enough.',
     'character.bio.koharu':
-      'A cheerful newcomer who has just learned mahjong. She cannot resist a call, and even a loss ends with an invitation to play again.',
+      'A cheerful newcomer who loves quick calls and racing to declare riichi with a closed hand.',
     'character.bio.mio':
-      'A calm, rational regular. She arranges her hand and watches the discards, choosing a modest win over an unnecessary risk.',
+      'A calm regular who weighs hand shape, discards and score gaps before deciding whether to push or defend.',
     'character.bio.rin':
       'An impatient speed player. Quick calls seize the tempo and keep opponents under pressure before they can prepare.',
     'character.bio.chitose':
@@ -3860,11 +3860,11 @@ const messages: Record<Locale, Record<string, string>> = {
     'character.bio.sora':
       'A composed player who values rhythm and scoring potential. He will wait for a meaningful hand rather than rush a small win.',
     'character.bio.aya':
-      'An adventurous veteran who loves declaring riichi. The next draw holds the suspense, for her and everyone at the table.',
+      'An adventurous veteran who keeps dora and aims for a high-value comeback when behind.',
     'character.bio.mahiru':
       'An artist drawn to a single suit. Half flushes, full flushes, hands and discards slowly become her canvas.',
     'character.bio.yoru':
-      'The quiet legend of the parlor. He reads the table and moves between attack and defense before others notice the opportunity.',
+      'The quiet legend of the parlor reads danger in the river and often stays silent in tenpai when ahead.',
     'character.tag.beginner': 'Carefree beginner',
     'character.tag.calls': 'Frequent calls',
     'character.tag.defense': 'Careful defense',

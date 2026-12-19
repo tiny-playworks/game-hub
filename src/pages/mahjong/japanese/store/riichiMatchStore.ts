@@ -145,6 +145,7 @@ function processProgress(
           matchId: session.sessionId,
           characterId: session.playerCharacterId,
           opponents: match.seatCharacters.slice(1) as string[],
+          startScores: match.roundStart.round.scores, finalScores: match.matchEnd!.finalScores,
           ranking: match.matchEnd.ranking,
         });
         next = [...next, key].slice(-400);
@@ -470,7 +471,7 @@ export const useRiichiStore = createWithEqualityFn<RiichiStore>()(
         // 先保存终局事件；刷新时可以从同一收据继续完成结算。
         if (step.match.ranked && step.match.matchEnd) {
           saveMatch(step.match, processedProgress, get());
-          settleRankedMatch(step.match.ranked, step.match.matchEnd.finalScores);
+          settleRankedMatch(step.match.ranked, step.match.matchEnd.finalScores, false, step.match.roundStart.round.scores);
         }
         changeVisibility({
           match: step.match,
@@ -544,7 +545,7 @@ export const useRiichiStore = createWithEqualityFn<RiichiStore>()(
             if (
               !settleRankedMatch(
                 saved.match.ranked,
-                saved.match.matchEnd.finalScores,
+                saved.match.matchEnd.finalScores, false, saved.match.roundStart.round.scores,
               )
             )
               return false;
@@ -596,7 +597,7 @@ export const useRiichiStore = createWithEqualityFn<RiichiStore>()(
               current.round.result?.settlement.newScores ??
               current.round.scores)
             : [25000, 25000, 25000, 25000];
-        settleRankedMatch(ticket, scores, current?.status !== 'matchEnd');
+        settleRankedMatch(ticket, scores, current?.status !== 'matchEnd', current?.roundStart.round.scores);
         clearSavedMatch();
         changeVisibility({
           match: null,

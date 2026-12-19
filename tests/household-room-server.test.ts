@@ -459,8 +459,8 @@ describe('P12 家庭真人牌桌服务端测试', () => {
     instance.match!.status = 'matchEnd';
     instance.match!.matchEnd = {
       reason: 'east4_end',
-      ranking: [0, 1, 2, 3], // A 第一，B 第二
-      finalScores: [35000, 25000, 20000, 20000],
+      ranking: [2, 1, 0, 3], // B 在 A 与一名 AI 之前，另一名 AI 领先
+      finalScores: [20000, 25000, 40000, 15000],
     };
 
     // 触发结算
@@ -485,6 +485,10 @@ describe('P12 家庭真人牌桌服务端测试', () => {
     const rowB = db.prepare('SELECT * FROM members WHERE id = ?').get(memberB) as unknown as MemberRow;
     const snapB = readSnapshot(rowB);
     expect(snapB.wallet.coins).toBeGreaterThan(0);
+    expect(snapA.characters.rivalries?.rin.streak).toBe(-1);
+    expect(snapA.characters.rivalries?.sora.streak).toBe(1);
+    expect(snapB.characters.rivalries?.rin.recent[0]).toMatchObject({won: false, family: true, gap: -15000});
+    expect(snapB.characters.rivalries?.sora.recent[0]).toMatchObject({won: true, gap: 10000});
     expect(db.prepare('SELECT COUNT(*) AS count FROM active_rooms WHERE room_id = ?').get(room.id)).toEqual({ count: 0 });
     (roomManager as unknown as TestRoomManagerHooks).settleMatchEnd(instance);
     const retry = readSnapshot(db.prepare('SELECT * FROM members WHERE id = ?').get(memberA) as unknown as MemberRow);

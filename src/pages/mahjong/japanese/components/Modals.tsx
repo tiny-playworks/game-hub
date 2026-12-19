@@ -1,3 +1,4 @@
+import { RivalVerdict } from '@/components/riichi/RivalBoard';
 import {
   type KeyboardEventHandler,
   type MouseEventHandler,
@@ -484,6 +485,7 @@ export function RyuukyokuModal({
   );
 }
 type MatchEndModalProps = {
+  rivalId?:string;
   moments?: CharacterMoment[];
   matchEnd: MatchEndState;
   roundProgressSummary: RiichiRoundProgressSummary;
@@ -493,6 +495,7 @@ type MatchEndModalProps = {
 };
 
 export function MatchEndModal({
+  rivalId,
   moments = [],
   matchEnd,
   roundProgressSummary,
@@ -519,6 +522,7 @@ export function MatchEndModal({
           <span>{t('riichi.modal.matchEnd.summary')}</span>
         </div>
       </header>
+      {rivalId && <RivalVerdict id={rivalId} ranking={matchEnd.ranking} scores={matchEnd.finalScores} characters={replayFile.seatCharacters} />}
       <CharacterQuotes moments={moments} kinds={['match-top', 'match-last']} />
 
       <div className="riichi-result-grid">

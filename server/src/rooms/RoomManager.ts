@@ -28,7 +28,8 @@ import {
   type RiichiMatchState,
 } from '@/pages/mahjong/japanese/engine/match';
 import { addCoins, getRiichiMatchCoins } from '@/lib/wallet';
-import { recordCharacterMatchFinish } from '@/lib/playerCharacters';
+import { relativeSeats } from '@/lib/riichiRivalry';
+import { CHARACTER_DEFS, recordCharacterMatchFinish } from '@/lib/playerCharacters';
 import {
   archiveReplay,
   getFamilyCup,
@@ -73,7 +74,11 @@ const DEFAULT_SETTINGS: RoomSettings = {
   cupTotalMatches: null,
 };
 
-const AI_POOL = ['aoi', 'mio', 'rin', 'sora', 'koharu', 'chitose', 'kuro', 'shiro'];
+const AI_POOL = ['aoi', 'mio', 'rin', 'sora', 'koharu', 'chitose', 'yoru', 'aya', 'mahiru', 'tsubaki'];
+function availableCharacter(seats: RoomSeat[], index: number) {
+  const used = new Set(seats.flatMap(s => s.type === 'ai' && s.seatIndex !== index ? [s.characterId] : []));
+  return [AI_POOL[index], ...AI_POOL].find(id => !used.has(id))!;
+}
 
 function extractHumanParticipants(seats: readonly RoomSeat[]): FamilyCupParticipant[] {
   const participants: FamilyCupParticipant[] = [];
@@ -275,7 +280,7 @@ export class RoomManager {
     const next = structuredClone(room.summary);
     next.seats[seat.seatIndex] = {
       type: 'ai', seatIndex: seat.seatIndex,
-      characterId: AI_POOL[seat.seatIndex], aiLevel: 'standard',
+      characterId: availableCharacter(next.seats, seat.seatIndex), aiLevel: 'standard', replacement: true,
     };
     this.refreshCounts(next);
     next.revision++;
@@ -363,7 +368,10 @@ export class RoomManager {
     const targetSeat = room.summary.seats[seatIndex];
     if (targetSeat.type === 'human') throw new Error('SEAT_OCCUPIED_BY_HUMAN');
 
-    const resolvedCharacter = characterId ?? AI_POOL[seatIndex % AI_POOL.length] ?? 'aoi';
+    const resolvedCharacter = characterId ?? availableCharacter(room.summary.seats, seatIndex);
+    if (!CHARACTER_DEFS.some(c => c.id === resolvedCharacter)
+      || room.summary.seats.some(s => s.type === 'ai' && s.seatIndex !== seatIndex && s.characterId === resolvedCharacter))
+      throw new Error('INVALID_CHARACTER');
     const resolvedLevel = aiLevel ?? room.summary.settings.defaultAiLevel;
 
     const aiSeat: AiSeat = {
@@ -470,10 +478,11 @@ export class RoomManager {
         throw new Error('FAMILY_MATCH_ACTIVE');
     }
 
+    for (const seat of room.summary.seats) if (seat.type === 'ai') delete seat.replacement;
     // 检查所有空席位，用默认 AI 补齐
     for (let i = 0; i < 4; i++) {
       if (room.summary.seats[i].type === 'empty') {
-        const charId = AI_POOL[i % AI_POOL.length] ?? 'aoi';
+        const charId = availableCharacter(room.summary.seats, i);
         room.summary.seats[i] = {
           type: 'ai',
           seatIndex: i,
@@ -994,7 +1003,11 @@ export class RoomManager {
     };
 
     // 循环推进所有 AI 或已超 60 秒托管的席位
-    let autoEvent = nextServerAiEvent(room.match, isAutoSeat);
+    const familySeat = (index: number) => {
+      const seat = room.summary.seats[index];
+      return seat.type === 'ai' ? seat : undefined;
+    };
+    let autoEvent = nextServerAiEvent(room.match, isAutoSeat, familySeat);
     while (autoEvent && room.match.status === 'playing' && !room.summary.isPaused) {
       const step = applyEvent(room.match, autoEvent);
       if (!step) break;
@@ -1007,7 +1020,7 @@ export class RoomManager {
         this.settleMatchEnd(room);
         return;
       }
-      autoEvent = nextServerAiEvent(room.match, isAutoSeat);
+      autoEvent = nextServerAiEvent(room.match, isAutoSeat, familySeat);
     }
 
     if (room.match.status !== 'playing' || room.summary.isPaused) return;
@@ -1096,12 +1109,16 @@ export class RoomManager {
         const coins = room.summary.humanCount >= 2 && played
           ? Math.min(getRiichiMatchCoins(placement, matchLength), Math.max(0, 200 - previous.coins)) : 0;
         const memberRow = getMember(this.db, seat.memberId);
-        if (memberRow && room.summary.humanCount >= 2 && played) {
+        if (memberRow && played) {
           const snapshot = readSnapshot(memberRow);
           const updated = runSnapshotMutation(snapshot, () => {
             if (coins) addCoins(coins, 'wallet.reason.familyMatch', Date.now(), `family:${matchId}`);
             recordCharacterMatchFinish({ matchId: `family:${matchId}`, characterId: snapshot.characters.activeCharacterId,
-              opponents: room.summary.seats.flatMap((other) => other.type === 'ai' ? [other.characterId] : []),
+              family: true, encountersOnly: room.summary.humanCount < 2,
+              opponents: relativeSeats(room.summary.seats, seat.seatIndex).slice(1)
+                .map(other => other.type === 'ai' && !other.replacement ? other.characterId : null),
+              startScores: relativeSeats(match.roundStart.round.scores, seat.seatIndex),
+              finalScores: relativeSeats(matchEnd.finalScores, seat.seatIndex),
               ranking: ranking.map((index) => (index - seat.seatIndex + 4) % 4) });
           });
           saveSnapshot(this.db, memberRow, updated.snapshot);

@@ -1,3 +1,4 @@
+import { signature } from '@/lib/rivalLines';
 import { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { RiichiEventArtwork } from '@/components/riichi/RiichiEventArtwork';
@@ -21,7 +22,7 @@ export function CharacterCutIn({
 }: {
   mode: RiichiPlayerSettings['presentation'];
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { equipped } = useCosmetics();
   const reducedMotion = useReducedMotion();
   const moment = useRiichiStore((state) => state.cutIns[0]);
@@ -29,7 +30,7 @@ export function CharacterCutIn({
   const clear = useRiichiStore((state) => state.clearCutIns);
   const seatCharacters = useRiichiStore((state) => state.match?.seatCharacters);
   const opponentWinIds = (seatCharacters ?? []).slice(1).map((id) => characterRoomAppearance(id ?? undefined).winEffect).join('|');
-  const effectId = moment?.seat === 0 ? equipped['riichi-effect'] : 'riichi-default';
+  const effectId = moment?.seat === 0 ? equipped['riichi-effect'] : characterRoomAppearance(moment?.characterId).riichiEffect;
   const motion =
     mode === 'full' && moment?.kind === 'riichi'
       ? getCosmeticMotion(effectId)
@@ -97,7 +98,7 @@ export function CharacterCutIn({
         layout="cutin"
         kind="riichi"
         effectId={moment.kind === 'riichi' && mode === 'full' ? effectId : undefined}
-        actor={{ name: t(character.nameKey), characterId: character.id, line: t(moment.lineKey) }}
+        actor={{ name: t(character.nameKey), characterId: character.id, line: (moment.seat ? signature(character.id, moment.kind, locale === 'zh') : undefined) ?? t(moment.lineKey) }}
         title={t(`riichi.cutin.${moment.kind}`)}
         onComplete={finishCurrent}
       />

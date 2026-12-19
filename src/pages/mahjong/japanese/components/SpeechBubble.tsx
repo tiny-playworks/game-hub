@@ -1,3 +1,5 @@
+import { useCharacters } from '@/hooks/useCosmetics';
+import { reunion, signature } from '@/lib/rivalLines';
 import { useEffect } from 'react';
 import { CharacterPortraitSlot } from '@/components/characters/CharacterPortraitSlot';
 import { useLocale } from '@/contexts/LocaleContext';
@@ -6,7 +8,8 @@ import { type CharacterMoment, SPEECH_DURATION_MS } from '../characterMoments';
 import { useRiichiStore } from '../store/riichiMatchStore';
 
 export function SpeechBubble({ moment }: { moment?: CharacterMoment }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { rivalries } = useCharacters();
   const expire = useRiichiStore((state) => state.expireMoment);
   useEffect(() => {
     if (!moment) return;
@@ -17,6 +20,10 @@ export function SpeechBubble({ moment }: { moment?: CharacterMoment }) {
     return () => window.clearTimeout(timer);
   }, [moment, expire]);
   if (!moment) return null;
+  const history = rivalries?.[moment.characterId];
+  const line = !moment.seat ? undefined : moment.kind === 'match-start' && history
+    ? reunion(moment.characterId, history, locale === 'zh')
+    : signature(moment.characterId, moment.kind, locale === 'zh');
   return (
     <p
       className="riichi-speech-bubble"
@@ -24,7 +31,7 @@ export function SpeechBubble({ moment }: { moment?: CharacterMoment }) {
       data-moment={moment.kind}
       aria-live="polite"
     >
-      {t(moment.lineKey)}
+      {line ?? t(moment.lineKey)}
     </p>
   );
 }

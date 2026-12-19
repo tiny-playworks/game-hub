@@ -1,3 +1,4 @@
+import { RivalHistory } from '@/components/riichi/RivalBoard';
 import {
   ArrowLeft,
   Check,
@@ -339,6 +340,7 @@ export default function CharacterProfile() {
             <p className="mt-3 text-xs text-muted-foreground">
               {t('characters.completedOnly')}
             </p>
+            {state.rivalries?.[character.id] && <RivalHistory history={state.rivalries[character.id]} />}
           </section>
         </div>
       </main>
