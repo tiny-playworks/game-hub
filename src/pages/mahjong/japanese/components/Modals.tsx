@@ -1,3 +1,5 @@
+import { ScoreFlow } from '@/components/riichi/RoundCinema';
+import { usePlayerProfile } from '@/hooks/usePlayerProfile';
 import { RivalVerdict } from '@/components/riichi/RivalBoard';
 import {
   type KeyboardEventHandler,
@@ -323,6 +325,7 @@ export function RyuukyokuModal({
   onNext,
 }: RyuukyokuModalProps) {
   const { t, locale } = useLocale();
+  const {riichiSettings}=usePlayerProfile();
   const ryuukyokuReason = result.reason;
   const drawSettlementPreview = result;
   const isExhaustiveDraw = result.reason === 'exhaustive';
@@ -450,22 +453,7 @@ export function RyuukyokuModal({
           </p>
           {drawSettlementPreview && (
             <div className="riichi-result-payments">
-              <div className="riichi-result-score-table">
-                {drawSettlementPreview.settlement.newScores.map(
-                  (score, seat) => (
-                    <div key={seat}>
-                      <span>{t(`game.mahjong.seats.${seat}`)}</span>
-                      <strong>{score}</strong>
-                      <em>
-                        {drawSettlementPreview.settlement.deltas[seat] >= 0
-                          ? '+'
-                          : ''}
-                        {drawSettlementPreview.settlement.deltas[seat]}
-                      </em>
-                    </div>
-                  ),
-                )}
-              </div>
+              <ScoreFlow settlement={drawSettlementPreview.settlement} mode={riichiSettings.presentation} />
               {timeoutEvents.length > 0 && (
                 <p className="riichi-result-timeout">
                   {t('riichi.modal.summary.timeout')}

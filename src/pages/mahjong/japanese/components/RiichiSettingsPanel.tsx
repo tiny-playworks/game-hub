@@ -19,7 +19,7 @@ const switches = [
   'chatter',
 ] as const;
 
-export function RiichiSettingsPanel({ ranked = false, hideDifficulty = false }: { ranked?: boolean; hideDifficulty?: boolean }) {
+export function RiichiSettingsPanel({ ranked = false, hideDifficulty = false, mediaOnly=false }: { ranked?: boolean; hideDifficulty?: boolean; mediaOnly?:boolean }) {
   const { t } = useLocale();
   const { riichiSettings, audioVolumes } = usePlayerProfile();
   const set = <K extends keyof RiichiPlayerSettings>(
@@ -69,7 +69,7 @@ export function RiichiSettingsPanel({ ranked = false, hideDifficulty = false }: 
             onChange={(event) => toggleMute(event.target.checked)}
           />
         </label>
-        {switches
+        {!mediaOnly && switches
           .filter((key) => !ranked || key !== 'dangerHint')
           .map((key) => (
             <label key={key}>
@@ -134,6 +134,7 @@ export function RiichiSettingsPanel({ ranked = false, hideDifficulty = false }: 
           </label>
         </div>
       )}
+      {!mediaOnly && <>
       <label className="riichi-settings-level">
         <span>{t('riichi.settings.turnTimeLimit')}</span>
         <select
@@ -214,6 +215,7 @@ export function RiichiSettingsPanel({ ranked = false, hideDifficulty = false }: 
         </label>
       )}
       {ranked && <p className="text-sm">{t('ranked.fixedRules')}</p>}
+      </>}
       <label className="riichi-settings-level">
         <span>{t('riichi.settings.presentation')}</span>
         <select

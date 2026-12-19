@@ -58,7 +58,7 @@ export function CharacterCutIn({
       mode === 'simple'
         ? 350
         : motion
-          ? motion.durationMs + COSMETIC_IMAGE_TIMEOUT_MS + 400
+          ? Math.min(1550, motion.durationMs + COSMETIC_IMAGE_TIMEOUT_MS + 400)
           : CUT_IN_DURATION_MS,
     );
     const skip = (event: KeyboardEvent) => {
@@ -96,7 +96,7 @@ export function CharacterCutIn({
         className={cn('riichi-character-cutin-band bg-linear-to-r', character.accent, mode === 'simple' && 'is-simple')}
         mode={mode}
         layout="cutin"
-        kind="riichi"
+        kind={moment.kind === 'riichi' ? 'riichi' : 'win'}
         effectId={moment.kind === 'riichi' && mode === 'full' ? effectId : undefined}
         actor={{ name: t(character.nameKey), characterId: character.id, line: (moment.seat ? signature(character.id, moment.kind, locale === 'zh') : undefined) ?? t(moment.lineKey) }}
         title={t(`riichi.cutin.${moment.kind}`)}

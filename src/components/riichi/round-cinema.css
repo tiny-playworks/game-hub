@@ -1,0 +1,323 @@
+.round-seal {
+  --metal: #f9e3b5;
+  --ink: #175553;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  margin: 10px 0;
+  padding: 10px 62px 10px 17px;
+  background: linear-gradient(100deg, #0e202b 0%, var(--ink) 110%);
+  color: var(--metal);
+  box-shadow: inset 0 0 0 1px #fff3cf52;
+  border-radius: 8px;
+  text-align: left;
+}
+.round-seal[data-tier='mangan'] {
+  --ink: #285a70;
+  --metal: #c5eafa;
+}
+.round-seal[data-tier='haneman'] {
+  --ink: #1b6459;
+  --metal: #a4f4df;
+}
+.round-seal[data-tier='baiman'] {
+  --ink: #604380;
+  --metal: #e3c2ff;
+}
+.round-seal[data-tier='sanbaiman'] {
+  --ink: #943a47;
+  --metal: #ffccbe;
+}
+.round-seal:is([data-tier='yakuman'], [data-tier='doubleYakuman']) {
+  --ink: #895318;
+  --metal: #ffe7a3;
+  min-height: 86px;
+  border: 3px double #e8bb71;
+}
+.round-seal[data-tier='doubleYakuman'] {
+  --ink: #942317;
+}
+.round-seal > svg {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  width: min(62%, 215px);
+  z-index: -1;
+}
+.round-seal > strong {
+  font:
+    700 clamp(21px, 2.4vw, 29px)/1.3 'Noto Serif SC',
+    serif;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 6px #06121c;
+  overflow-wrap: anywhere;
+}
+.round-seal > span {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.round-seal b {
+  font-size: 12px;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: #13202cba;
+}
+.round-seal i {
+  position: absolute;
+  right: 13px;
+  display: grid;
+  place-content: center;
+  font: 700 21px/1 serif;
+  border: 3px double currentColor;
+  width: 34px;
+  height: 34px;
+  rotate: -8deg;
+  background: #692d25;
+}
+.round-seal[data-live='true'] svg {
+  animation: seal-rise 0.72s ease-out both;
+}
+.round-seal[data-live='true'] strong,
+.round-seal[data-live='true'] i {
+  animation: seal-press 0.42s cubic-bezier(0.17, 0.8, 0.23, 1.2) both;
+}
+.round-seal[data-live='true'] i {
+  animation-delay: 0.16s;
+}
+@keyframes seal-rise {
+  from {
+    transform: translateX(38%);
+    opacity: 0;
+  }
+}
+@keyframes seal-press {
+  from {
+    transform: scale(1.32);
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+.score-flow {
+  --up: #087661;
+  --down: #a83930;
+  --gold: #926327;
+  --line: #99765644;
+  background: #faf5eb;
+  color: #192f3a;
+  border: 1px solid var(--line);
+  padding: 12px 15px 9px;
+  margin: 12px 0;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.score-flow[data-dark='true'] {
+  background: #0b202d;
+  color: #f2efe7;
+  --up: #76e5bc;
+  --down: #ff9b8c;
+  --gold: #ecc98a;
+  --line: #d3b58644;
+}
+.score-flow > header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.score-flow > header b,
+.score-flow > header button {
+  display: flex;
+  align-items: center;
+  color: var(--gold);
+  font-size: 12px;
+}
+.score-flow > header button {
+  margin-left: auto;
+  padding: 4px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.score-flow-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  margin-bottom: 5px;
+}
+.score-flow-totals > div {
+  display: grid;
+  text-align: center;
+  gap: 2px;
+  background: #92836813;
+  padding: 7px 0;
+  border-radius: 4px;
+  min-width: 0;
+}
+.score-flow-totals :is(small, strong, em),
+.score-path > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.score-flow-totals small {
+  font-size: 12px;
+  opacity: 0.88;
+}
+.score-flow-totals strong {
+  font-size: clamp(13px, 1.4vw, 17px);
+}
+.score-flow-totals em {
+  font-style: normal;
+  font-weight: 650;
+}
+.score-flow [data-sign='1'] em {
+  color: var(--up);
+}
+.score-flow [data-sign='-1'] em {
+  color: var(--down);
+}
+.score-path {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr minmax(88px, 2fr) 1fr auto;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+.score-path > b {
+  min-width: 4em;
+  text-align: right;
+  color: var(--gold);
+}
+.score-route {
+  position: relative;
+  padding-bottom: 5px;
+  text-align: center;
+}
+.score-route small {
+  text-wrap: balance;
+  word-break: keep-all;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.score-route > div {
+  position: relative;
+  margin: 5px 6px 1px 0;
+  background: var(--line);
+  height: 1px;
+}
+.score-route svg {
+  position: absolute;
+  right: -6px;
+  top: -6.5px;
+  color: var(--gold);
+}
+.score-flow[data-live='true'] .score-route i,
+.riichi-focus-stick {
+  position: absolute;
+  height: 7px;
+  width: 34px;
+  border: 1px solid #c8a96e;
+  border-radius: 3px;
+  box-shadow: 0 1px 3px #1d140e66;
+  background:
+    radial-gradient(circle, #982930 0 1.7px, transparent 2px),
+    linear-gradient(#fffef7, #ece0bd);
+}
+.score-route i {
+  top: -3px;
+  animation: score-slide 0.8s var(--delay) cubic-bezier(0.21, 0.63, 0.23, 1)
+    both;
+}
+.score-flow[data-live='true'] [data-sign='1'] em {
+  animation: credit 0.6s 0.52s both;
+}
+@keyframes score-slide {
+  0% {
+    left: 0;
+    opacity: 0;
+    transform: translateX(-20%) rotate(-12deg);
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+    transform: translateX(-85%);
+  }
+}
+@keyframes credit {
+  0% {
+    transform: translateY(4px);
+    opacity: 0.55;
+  }
+  60% {
+    transform: translateY(-1px);
+    text-shadow: 0 0 10px currentColor;
+  }
+}
+@media (max-width: 520px) {
+  .score-flow {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .score-path {
+    gap: 5px;
+    grid-template-columns: 1fr minmax(72px, 1.6fr) 1fr auto;
+  }
+  .score-flow-totals em {
+    font-size: 11px;
+  }
+  .round-seal {
+    padding-inline: 10px 51px;
+    gap: 6px;
+  }
+  .round-seal > strong {
+    font-size: 20px;
+  }
+  .round-seal > svg {
+    opacity: 0.65;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .round-seal[data-live] *,
+  .score-flow[data-live] * {
+    animation: none !important;
+  }
+}
+
+.family-win-hand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  container-type: inline-size;
+}
+.family-win-hand > div {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.family-win-hand .riichi-tile {
+  --riichi-tile-width: clamp(14px, 6.3cqw, 32px);
+  --riichi-tile-height: clamp(20px, 8.82cqw, 45px);
+}
+.family-win-hand .family-win-draw {
+  margin-left: 4px;
+  box-shadow: 0 3px 0 #ecc98a;
+  border-radius: 3px;
+}

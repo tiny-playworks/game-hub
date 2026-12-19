@@ -1,3 +1,5 @@
+import { TableMediaMenu } from './TableMediaMenu';
+import { useTableAmbience } from '@/hooks/useTableAmbience';
 import { LeaveTable } from '@/components/household/LeaveTable';
 import { SettlementPanel } from '@/pages/mahjong/japanese/components/SettlementPanel';
 import { RiverRecord } from '@/pages/mahjong/japanese/components/RiverRecord';
@@ -97,6 +99,8 @@ export function FamilyTable({
   const { orderedPerspectives } = usePlayerSeatView(view);
   const { round, seats, viewerSeat } = view;
   const self = seats[viewerSeat];
+  useTableAmbience(client.connected && !view.isPaused && !room.isPaused && view.status==='playing',room.settings.matchLength,
+    round.roundWind,round.roundNumber,seats.some(s=>s.isRiichi));
   const [previous, setPrevious] = useState<{
     matchId: string;
     settlement: LastSettlementSummary;
@@ -249,6 +253,7 @@ export function FamilyTable({
               {seconds}s
             </time>
           )}
+          <TableMediaMenu decision={myTurn || choosing ? view.decisionId : undefined} />
           <button
             aria-label={panelTitle}
             title={panelTitle}

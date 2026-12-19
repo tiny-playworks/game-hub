@@ -32,7 +32,7 @@ export function FamilyRiichiToast({ view, event, onComplete }: {
   useEffect(() => {
     const motion = getCosmeticMotion(appearance.riichiEffect);
     const timer = window.setTimeout(() => onComplete(event.id), mode !== 'full' || reduced
-      ? 350 : (motion?.durationMs ?? 1500) + COSMETIC_IMAGE_TIMEOUT_MS + 400);
+      ? 400 : Math.min(1400,(motion?.durationMs ?? 1100) + 300));
     return () => window.clearTimeout(timer);
   }, [event.id, appearance.riichiEffect, mode, reduced, onComplete]);
   if (mode === 'off') return null;
@@ -65,9 +65,9 @@ export function FamilyWinCelebration({ view, event, liveResult, onComplete }: {
       ? 350 : (motion?.durationMs ?? 2500) + COSMETIC_IMAGE_TIMEOUT_MS + 400);
     return () => window.clearTimeout(timer);
   }, [event?.id, hasWinner, appearance.winEffect, mode, reduced, onComplete]);
-  if (!winner || mode === 'off' || (liveResult && !event)) return null;
+  if (!winner || mode !== 'full' || reduced || !liveResult) return null;
   return <div className="family-win-art">
-    <RiichiEventArtwork key={event?.id ?? 'restored-result'} mode={mode} layout="result" kind="win"
+    <RiichiEventArtwork key={event?.id ?? 'final-frame'} mode={mode} layout="result" kind="win"
       effectId={appearance.winEffect} still={!event}
       title={t(winner.isTsumo ? 'riichi.cutin.tsumo' : 'riichi.cutin.ron')}
       actor={actorFor(view.seats[winner.winner], t, 'win', locale === 'zh')}

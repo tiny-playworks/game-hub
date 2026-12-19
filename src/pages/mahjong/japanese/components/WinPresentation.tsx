@@ -1,3 +1,5 @@
+import { WinSeal, ScoreFlow } from '@/components/riichi/RoundCinema';
+import { specialYaku } from '@/lib/riichiPresentation';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { RiichiEventArtwork } from '@/components/riichi/RiichiEventArtwork';
 import { characterRoomAppearance } from '../../../../../shared/contracts/roomAppearance';
@@ -127,7 +129,7 @@ export function WinPresentation({
       }}
       className={
         full
-          ? final && yakuman
+          ? final && !skipped && yakuman
             ? 'riichi-yakuman-dialog'
             : ''
           : 'riichi-win-static'
@@ -138,7 +140,7 @@ export function WinPresentation({
         data-mode={mode}
         data-final={final}
         data-tier={tier ?? 'small'}
-        data-effects={full && final}
+        data-effects={full && final && !skipped}
       >
         <header className="riichi-result-heading">
           <div>
@@ -155,21 +157,9 @@ export function WinPresentation({
               </h3>
             </DialogTitle>
           </div>
-          {final && tier && mode !== 'off' && (
-            <strong className="riichi-win-tier">
-              {t(`riichi.presentation.tier.${tier}`)}
-            </strong>
-          )}
+
         </header>
-        {full && final && tier && (
-          <div className="riichi-win-effects" aria-hidden="true">
-            {yakuman && (
-              <b className="riichi-yakuman-title">
-                {t(`riichi.presentation.tier.${tier}`)}
-              </b>
-            )}
-          </div>
-        )}
+
         {full && final && !skipped && !illustrationEnded && (
           <div className="riichi-win-illustrated" aria-hidden="true">
             <RiichiEventArtwork
@@ -203,6 +193,7 @@ export function WinPresentation({
             return (
               <article key={win.winner} className="riichi-win-hand">
                 <h4>{t(`game.mahjong.seats.${win.winner}`)}</h4>
+                {final && <WinSeal win={win} mode={mode} live={!skipped} />}
                 {mode !== 'off' && (
                   <div className="riichi-win-tiles" data-ready={time >= 400}>
                     <div className="riichi-win-concealed">
@@ -328,18 +319,7 @@ export function WinPresentation({
         </div>
         {final && (
           <section className="riichi-win-settlement">
-            <div className="riichi-result-score-table">
-              {settlement.newScores.map((score, seat) => (
-                <div key={seat} data-positive={settlement.deltas[seat] >= 0}>
-                  <span>{t(`game.mahjong.seats.${seat}`)}</span>
-                  <strong>{score.toLocaleString()}</strong>
-                  <em>
-                    {settlement.deltas[seat] >= 0 ? '+' : ''}
-                    {settlement.deltas[seat].toLocaleString()}
-                  </em>
-                </div>
-              ))}
-            </div>
+            <ScoreFlow settlement={settlement} mode={mode} live={!skipped} special={wins.some(w=>specialYaku(w).length>0 || !!getScoreTier(w))} />
             {timeoutEvents.length > 0 && (
               <p className="riichi-result-timeout">
                 {t('riichi.modal.summary.timeout')}

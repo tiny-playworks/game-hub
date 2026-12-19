@@ -19,7 +19,7 @@ export function useFamilyPresentation(view: PlayerViewSnapshot | null, connected
   const last = useRef<{ epoch: string; cursor: number; matchId: string } | null>(null);
   const lastBaseline = useRef(baseline?.version ?? 0);
   const initialized = useRef(false);
-  const announcements = useRef<{ generation: number; queue: RoomPresentationSound[]; running: boolean }>({ generation: 0, queue: [], running: false });
+  const announcements = useRef<{ generation: number; queue: {sound:RoomPresentationSound;id?:string}[]; running: boolean }>({ generation: 0, queue: [], running: false });
   const matchId = view?.matchId;
   const equippedIds = [...new Set(view?.seats.flatMap((seat) => seat.appearance
     ? [seat.appearance.riichiEffect, seat.appearance.winEffect] : []) ?? [])].join('|');
@@ -30,23 +30,26 @@ export function useFamilyPresentation(view: PlayerViewSnapshot | null, connected
     announcements.current.running = false;
     stopRiichiVoicePlayback();
   }, []);
-  const announce = useCallback((incoming: RoomPresentationSound[]) => {
+  const announce = useCallback((incoming: RoomPresentationEvent[], snapshot:PlayerViewSnapshot) => {
     const state = announcements.current;
-    state.queue.push(...incoming);
+    state.queue.push(...incoming.map(event=>{
+      const actor=snapshot.seats[event.seat]?.identity;
+      return {sound:event.sound,id:actor?.type==='ai'?actor.characterId:undefined};
+    }));
     state.queue = state.queue.slice(-4);
     if (state.running) return;
     state.running = true;
     const generation = state.generation;
     const drain = async () => {
       while (generation === state.generation && state.queue.length) {
-        const sound = state.queue.shift();
+        const {sound,id} = state.queue.shift()!;
         const players = soundRef.current;
-        if (sound === 'riichi') await players.playRiichi();
-        else if (sound === 'chi') await players.playChi();
-        else if (sound === 'pon') await players.playPon();
-        else if (sound === 'kan') await players.playKan();
-        else if (sound === 'ron') await players.playRon();
-        else if (sound === 'tsumo') await players.playTsumo();
+        if (sound === 'riichi') await players.playRiichi(id);
+        else if (sound === 'chi') await players.playChi(id);
+        else if (sound === 'pon') await players.playPon(id);
+        else if (sound === 'kan') await players.playKan(id);
+        else if (sound === 'ron') await players.playRon(id);
+        else if (sound === 'tsumo') await players.playTsumo(id);
         else if (sound === 'ryuukyoku') players.playRyuukyoku();
       }
       if (generation === state.generation) state.running = false;
@@ -81,7 +84,7 @@ export function useFamilyPresentation(view: PlayerViewSnapshot | null, connected
         ? baseline.cursor : stream.cursor;
       cancelAnnouncements(); setRiichi([]); setWins([]); setLiveResult(false);
     }
-    if (document.hidden) { setRiichi([]); setWins([]); cancelAnnouncements(); return; }
+    if (document.hidden) { setRiichi([]); setWins([]); setLiveResult(false); cancelAnnouncements(); return; }
     const incoming = stream.events.filter((event) => event.sequence > cursor);
     if (!incoming.length) {
       if (view.status === 'playing') { setWins([]); setLiveResult(false); }
@@ -91,7 +94,7 @@ export function useFamilyPresentation(view: PlayerViewSnapshot | null, connected
     const visual = riichiSettings.presentation !== 'off';
     if (winning.length) {
       cancelAnnouncements();
-      announce([winning[0].sound]);
+      announce([winning[0]],view);
       setRiichi([]);
       setLiveResult(true);
       setWins(visual ? winning : []);
@@ -99,9 +102,10 @@ export function useFamilyPresentation(view: PlayerViewSnapshot | null, connected
       const ordinary = incoming.filter((event) => event.sound === 'draw' || event.sound === 'discard').at(-1);
       if (ordinary?.sound === 'draw') soundRef.current.playDraw();
       else if (ordinary?.sound === 'discard') soundRef.current.playDiscard();
-      announce(incoming.filter((event) => event.sound !== 'draw' && event.sound !== 'discard').map((event) => event.sound));
+      announce(incoming.filter((event) => event.sound !== 'draw' && event.sound !== 'discard'),view);
       if (visual) setRiichi((current) => [...current, ...incoming.filter((event) => event.sound === 'riichi')].slice(-3));
-      if (view.status === 'playing') { setWins([]); setLiveResult(false); }
+      if (view.result?.type === 'draw' && incoming.some(event=>event.sound==='ryuukyoku')) setLiveResult(true);
+      else if (view.status === 'playing') { setWins([]); setLiveResult(false); }
     }
   }, [view, connected, baseline, riichiSettings.presentation, announce, cancelAnnouncements]);
 
@@ -117,7 +121,7 @@ export function useFamilyPresentation(view: PlayerViewSnapshot | null, connected
 
   useEffect(() => {
     const visibility = () => {
-      if (document.hidden) { setRiichi([]); setWins([]); cancelAnnouncements(); }
+      if (document.hidden) { setRiichi([]); setWins([]); setLiveResult(false); cancelAnnouncements(); }
     };
     document.addEventListener('visibilitychange', visibility);
     return () => { document.removeEventListener('visibilitychange', visibility); cancelAnnouncements(); };

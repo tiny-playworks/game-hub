@@ -1,25 +1,29 @@
 import { useEffect } from 'react';
 import { useRiichiSounds } from '@/hooks/useRiichiSounds';
 import type { RiichiSound } from './engine';
-import { subscribeRiichiEffects } from './store/riichiMatchStore';
+import { subscribeRiichiEffects, useRiichiStore } from './store/riichiMatchStore';
 
 export function useRiichiEffectSounds(): void {
   const sounds = useRiichiSounds();
   useEffect(() => {
+    const character = (seat:number) => {
+      const current=useRiichiStore.getState();
+      return current.match?.seatCharacters[seat]??current.playerCharacterId;
+    };
     const players: Record<RiichiSound, (seat: number) => void> = {
       discard: sounds.playDiscard,
       draw: sounds.playDraw,
-      riichi: sounds.playRiichi,
-      chi: sounds.playChi,
-      pon: sounds.playPon,
-      kan: sounds.playKan,
-      tsumo: sounds.playTsumo,
-      ron: sounds.playRon,
+      riichi: (seat) => sounds.playRiichi(character(seat)),
+      chi: (seat) => sounds.playChi(character(seat)),
+      pon: (seat) => sounds.playPon(character(seat)),
+      kan: (seat) => sounds.playKan(character(seat)),
+      tsumo: (seat) => sounds.playTsumo(character(seat)),
+      ron: (seat) => sounds.playRon(character(seat)),
       ryuukyoku: sounds.playRyuukyoku,
     };
     return subscribeRiichiEffects((effects) => {
       // URL 自动开局没有用户手势；浏览器禁止此时播放声音。
-      if (navigator.userActivation?.hasBeenActive === false) return;
+      if (document.hidden || navigator.userActivation?.hasBeenActive === false) return;
       for (const effect of effects) {
         if (effect.type !== 'sound') continue;
         const { sound, seat } = effect;

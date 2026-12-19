@@ -121,7 +121,7 @@ export function useRiichiSounds() {
   );
 
   const playVoice = useCallback(
-    (name: Voice) => {
+    (name: Voice, characterId?:string) => {
       if (voice <= 0 || navigator.userActivation?.hasBeenActive === false) return Promise.resolve();
       let audio = cache.current.get(name);
       if (!audio) {
@@ -132,6 +132,8 @@ export function useRiichiSounds() {
       }
       try {
         audio.volume = 0.8 * voice;
+        // Reuse the recorded calls, preserving pitch while varying the pace.
+        audio.playbackRate = characterId === 'koharu' ? 1.09 : characterId === 'yoru' ? .92 : characterId === 'aya' ? 1.04 : 1;
         activeVoiceCompletions.get(audio)?.();
         audio.currentTime = 0;
       } catch { return Promise.resolve(); }
@@ -157,12 +159,12 @@ export function useRiichiSounds() {
 
   return useMemo(
     () => ({
-      playRiichi: () => playVoice('rich'),
-      playChi: () => playVoice('chi'),
-      playPon: () => playVoice('pon'),
-      playKan: () => playVoice('kan'),
-      playTsumo: () => playVoice('tumo'),
-      playRon: () => playVoice('ron'),
+      playRiichi: (id?:string) => playVoice('rich',id),
+      playChi: (id?:string) => playVoice('chi',id),
+      playPon: (id?:string) => playVoice('pon',id),
+      playKan: (id?:string) => playVoice('kan',id),
+      playTsumo: (id?:string) => playVoice('tumo',id),
+      playRon: (id?:string) => playVoice('ron',id),
       playDiscard: (seat?: number) => { ownEffect(playRiichiTileSound('discard', sfx, seat), 300); },
       playDraw: (seat?: number) => { ownEffect(playRiichiTileSound('draw', sfx, seat), 250); },
       playCall: (seat: number) => { ownEffect(playRiichiTileSound('call', sfx, seat), 250); },

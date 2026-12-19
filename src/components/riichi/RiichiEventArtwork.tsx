@@ -27,7 +27,7 @@ export function RiichiEventArtwork({ effectId, kind, mode, actor, title, layout,
   if (mode === 'off') return null;
   const preset = actor && !actor.characterId ? getAvatarPresetById(actor.avatarPresetId ?? 'pine') : null;
   return (
-    <span className={cn('riichi-event-art', className)} data-layout={layout} data-mode={mode}>
+    <span className={cn('riichi-event-art', className)} data-kind={kind} data-layout={layout} data-mode={mode}>
       {effectId && <CosmeticEffect id={effectId} kind={kind} still={still || mode !== 'full'}
         audible onComplete={onComplete} />}
       {actor && <>
@@ -40,6 +40,7 @@ export function RiichiEventArtwork({ effectId, kind, mode, actor, title, layout,
         <span className="riichi-cutin-copy riichi-event-copy">
           <span className="riichi-cutin-name">{actor.name}</span>
           {title && <strong>{title}</strong>}
+          {mode === 'full' && kind === 'riichi' && <i aria-hidden="true" className="riichi-focus-stick"/>}
           {mode === 'full' && actor.line && <span className="riichi-cutin-line">{actor.line}</span>}
         </span>
       </>}

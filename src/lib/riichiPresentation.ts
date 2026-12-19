@@ -1,3 +1,4 @@
+import type { PaymentDetail, SettlementResult } from './riichiSettlement';
 import type { RiichiWinResult } from '@/pages/mahjong/japanese/types';
 
 export type ScoreTier =
@@ -38,4 +39,56 @@ export function winningHand(
   const index = tiles.lastIndexOf(win.winningTile);
   if (index >= 0) tiles.splice(index, 1);
   return tiles;
+}
+
+export const specialYakuIds = ['37', '38', '39', '40', '41'] as const;
+export function specialYaku(win: Pick<RiichiWinResult, 'yaku'>) {
+  return specialYakuIds.filter((id) =>
+    win.yaku.some((item) => String(item.id) === id),
+  );
+}
+
+// Preserve payment direction and the engine's order, including riichi pots (-1).
+export function transferRows(payments: readonly PaymentDetail[]) {
+  const rows = new Map<
+    string,
+    {
+      from: number;
+      to: number;
+      amount: number;
+      parts: Partial<Record<PaymentDetail['reason'], number>>;
+    }
+  >();
+  for (const { from, to, amount, reason } of payments) {
+    if (amount <= 0 || from === to) continue;
+    const key = from + '>' + to;
+    const row: ReturnType<typeof rows.get> = rows.get(key) ?? {
+      from,
+      to,
+      amount: 0,
+      parts: {},
+    };
+    row.amount += amount;
+    row.parts[reason] = (row.parts[reason] ?? 0) + amount;
+    rows.set(key, row);
+  }
+  return [...rows.values()];
+}
+
+export function newLeader({
+  newScores,
+  deltas,
+}: Pick<SettlementResult, 'newScores' | 'deltas'>) {
+  const seat = newScores.indexOf(Math.max(...newScores));
+  if (seat < 0 || newScores.some((v, i) => i !== seat && v >= newScores[seat]))
+    return null;
+  const before = newScores.map((v, i) => v - deltas[i]);
+  return before[seat] < Math.max(...before) ? seat : null;
+}
+export function isLastHand(
+  length: 'east' | 'south',
+  wind: number,
+  round: number,
+) {
+  return wind === (length === 'south' ? 1 : 0) && round === 4;
 }

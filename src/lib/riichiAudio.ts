@@ -58,12 +58,12 @@ function soundGraph(volume: number, pan = 0, delay = 0) {
     source.stop(now + duration + 0.015);
   };
   return {
-    tone(frequency: number, duration: number, level: number, endFrequency = frequency, type: OscillatorType = 'sine', offset = 0) {
+    tone(frequency: number, duration: number, level: number, endFrequency = frequency, type: OscillatorType = 'sine', offset = 0, attack = 0.004) {
       const source = ctx.createOscillator();
       source.type = type;
       source.frequency.setValueAtTime(frequency, start + offset);
       source.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), start + offset + duration);
-      connect(source, duration, level, 0.004, undefined, offset);
+      connect(source, duration, level, attack, undefined, offset);
     },
     noise(frequency: number, duration: number, level: number, type: BiquadFilterType = 'bandpass', attack = 0.006) {
       const source = ctx.createBufferSource();
@@ -158,4 +158,56 @@ export function playCosmeticCue(id: string, phase: CosmeticMotionPhase, volume: 
     }
     return graph.stop;
   } catch { graph.stop(); return silent; }
+}
+
+/** Each phrase is finite. Its key and tempo depend only on the public round. */
+export function playTablePhrase(
+  volume: number,
+  tense: boolean,
+  finalHand: boolean,
+  bar: number,
+): StopSound {
+  const graph = soundGraph(volume);
+  if (!graph) return silent;
+  const tones = finalHand
+    ? [146.83, 220, 293.66, 349.23, 440, 523.25, 587.33]
+    : [164.81, 246.94, 329.63, 369.99, 493.88, 554.37, 659.25];
+  const phrase = [
+    [2, 4, 3, 1],
+    [3, 2, 4, 5],
+    [5, 4, 2, 3],
+    [4, 3, 1, 2],
+  ][bar % 4];
+  const beat = tense ? 0.58 : finalHand ? 0.83 : 1.1;
+  graph.noise(finalHand ? 640 : 440, 0.94, 0.013, 'lowpass', 0.38);
+  graph.tone(tones[0], beat * 4.5, 0.022, tones[0], 'sine', 0, 0.28);
+  graph.tone(tones[1], beat * 4, 0.014, tones[1], 'sine', 0.13, 0.38);
+  phrase.forEach((note, i) => {
+    const hz = tones[note];
+    const at = beat * (i + (i === 3 ? 0.45 : 0));
+    graph.tone(hz, 1.65, 0.025, hz, 'sine', at, 0.025);
+    graph.tone(hz * 2, 0.45, 0.005, hz * 2, 'sine', at, 0.012);
+    if (tense) graph.tone(110, 0.34, 0.025, 73.42, 'sine', at + 0.28);
+  });
+  return graph.stop;
+}
+
+export function playScoreCue(
+  volume: number,
+  leadChange: boolean,
+  special: boolean,
+): StopSound {
+  const graph = soundGraph(volume);
+  if (!graph) return silent;
+  graph.noise(3200, 0.12, 0.035, 'highpass');
+  graph.tone(720, 0.13, 0.036, 435);
+  const notes = leadChange
+    ? [392, 493.88, 587.33, 783.99]
+    : special
+      ? [440, 659.25, 880]
+      : [493.88, 587.33];
+  notes.forEach((hz, i) =>
+    graph.tone(hz, 0.55, 0.032, hz, 'sine', 0.23 + i * 0.108, 0.018),
+  );
+  return graph.stop;
 }

@@ -1,3 +1,8 @@
+import { RiichiTile } from './mahjong/japanese/components/Tile';
+import { MeldTiles } from './mahjong/japanese/components/MeldTiles';
+import { WinSeal, ScoreFlow } from '@/components/riichi/RoundCinema';
+import { specialYaku, getScoreTier, winningHand } from '@/lib/riichiPresentation';
+import { usePlayerProfile } from '@/hooks/usePlayerProfile';
 import { CharacterPortraitSlot } from '@/components/characters/CharacterPortraitSlot';
 import { reunion, streakText } from '@/lib/rivalLines';
 import { LeaveTable } from '@/components/household/LeaveTable';
@@ -66,6 +71,7 @@ export default function FamilyRoom() {
     toggleAutoplay,
     resumeGame,
   } = roomClient;
+  const {riichiSettings}=usePlayerProfile();
   const presentation = useFamilyPresentation(view, connected, roomClient.presentationBaseline);
 
   const { selfSeat } = usePlayerSeatView(view);
@@ -466,12 +472,16 @@ export default function FamilyRoom() {
                 first.focus();
               }
             }}
-            className="bg-[#172a3a] border border-white/20 rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-6 text-white shadow-2xl space-y-4"
+            className="bg-[#172a3a] border border-white/20 rounded-2xl w-full max-w-xl max-h-[90dvh] overflow-y-auto p-3 sm:p-5 text-white shadow-2xl space-y-4"
           >
             <h3 id="family-result-title" className="text-xl font-bold text-center text-amber-200">
               {t(isFinished && room.cup ? 'family.cup.finalTitle' : isFinished ? 'family.room.finalResult' : 'family.room.roundResult')}
             </h3>
 
+            <ScoreFlow settlement={view.result.settlement} dark mode={riichiSettings.presentation}
+              live={presentation.liveResult}
+              special={view.result.type==='win' && view.result.wins.some(w=>specialYaku(w).length>0||!!getScoreTier(w))}
+              names={view.seats.map(s=>seatName(s.identity))}/>
             {isFinished && view.matchEnd ? (
               <div>
                 <p className="mb-2 text-xs text-white/65">{t('play.finalStandings')}</p>
@@ -501,15 +511,25 @@ export default function FamilyRoom() {
                         {view.seats[win.winner] ? seatName(view.seats[win.winner].identity) : ''})
                       </span>
                     </div>
+                    <WinSeal win={win} mode={riichiSettings.presentation} live={presentation.liveResult}/>
+                    {win.hand?.length > 0 && (
+                      <div className="family-win-hand">
+                        <div>
+                          {winningHand(win).map((tile, i) => <RiichiTile key={i} tile={tile} variant="river" />)}
+                          <span className="family-win-draw"><RiichiTile tile={win.winningTile} variant="river" /></span>
+                        </div>
+                        {win.melds.map((meld, i) => <div key={i}><MeldTiles meld={meld} seat={win.winner} /></div>)}
+                      </div>
+                    )}
                     <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
                       {win.yaku.map((y, yIdx) => (
                         <div
                           key={yIdx}
                           className="flex justify-between text-xs"
                         >
-                          <span>{y.name}</span>
+                          <span>{y.id ? t('riichi.yaku.'+y.id) : y.name}</span>
                           <span className="font-mono text-emerald-400">
-                            {formatMessage(locale, 'family.room.han', { count: y.han })}
+                            {win.yakuman>0?t('riichi.presentation.tier.yakuman'):formatMessage(locale, 'family.room.han', { count: y.han })}
                           </span>
                         </div>
                       ))}
@@ -566,7 +586,7 @@ export default function FamilyRoom() {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className={`flex items-center justify-end gap-2 pt-2 ${isFinished ? "" : "family-round-footer"}`}>
               {!isFinished && !isSpectator && <LeaveTable key={room.currentMatchId} room={room} onKeep={() => navigate('/family')} onExit={() => navigate('/family', {replace:true})} />}
               {!isFinished && isSpectator && <Button onClick={() => navigate('/family')}>{t('family.room.return')}</Button>}
               {isFinished ? (

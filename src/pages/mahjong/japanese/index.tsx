@@ -1,3 +1,4 @@
+import { useTableAmbience } from '@/hooks/useTableAmbience';
 import { SettlementPanel } from './components/SettlementPanel';
 import { RiverRecord } from './components/RiverRecord';
 import { Copy } from 'lucide-react';
@@ -886,6 +887,9 @@ const GameMahjongJapanese = () => {
   useRiichiEffectSounds();
   useRiichiChatter(riichiSettings.chatter);
   const game = match?.round ?? null;
+  const menuOpen = useRiichiStore(s => s.showMenu);
+  useTableAmbience(view==='game' && !menuOpen && !showGuide && !replay && match?.status==='playing',
+    matchLength, game?.roundWind??0, game?.roundNumber??1, !!game?.riichiDeclared.some(Boolean));
   const [trainingPreview, setTrainingPreview] = useState<{
     key: string | null;
     tile: number | null;
