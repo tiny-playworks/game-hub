@@ -507,14 +507,18 @@ const GameBreakout = () => {
         stepPopups(popupsRef.current, dtSec);
       }
 
-      // Render
+      // Render rich arcade cabinet stage
       const off = stepShake(shakeRef.current, rawDtMs);
       ctx.save();
       ctx.translate(off.x, off.y);
 
-      ctx.fillStyle = '#122b31';
+      const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.32, 40, W * 0.5, H * 0.5, W * 0.72);
+      bgGrad.addColorStop(0, '#183b43');
+      bgGrad.addColorStop(0.65, '#102830');
+      bgGrad.addColorStop(1, '#09181e');
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = 'rgba(185, 207, 196, 0.045)';
+      ctx.strokeStyle = 'rgba(198, 224, 214, 0.04)';
       ctx.lineWidth = 1;
       for (let x = 0; x <= W; x += 40) {
         ctx.beginPath();
@@ -529,89 +533,164 @@ const GameBreakout = () => {
         ctx.stroke();
       }
 
-      // Bricks using actual brick.color + multi-hit cracks / steel rivets
+      // Active power-up HUD strip
+      let hudX = 14;
+      const drawBuff = (label: string, ms: number, maxMs: number, color: string) => {
+        if (ms <= 0) return;
+        ctx.fillStyle = 'rgba(10, 22, 29, 0.75)';
+        ctx.beginPath();
+        ctx.roundRect(hudX, 12, 92, 24, 6);
+        ctx.fill();
+        ctx.fillStyle = color;
+        ctx.fillRect(hudX + 5, 31, 82 * Math.max(0, ms / maxMs), 3);
+        ctx.font = '700 11px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, hudX + 9, 22);
+        hudX += 100;
+      };
+      drawBuff('WIDE', w.wideMs, 12000, '#34d399');
+      drawBuff('SLOW', w.slowMs, 10000, '#38bdf8');
+      drawBuff('LASER', w.laserMs, 9000, '#fb7185');
+
+      // Bricks with 3D bevel, glossy top edge, rivets & fracture cracks
       for (const brick of w.bricks) {
         if (!brick.alive) continue;
+        ctx.fillStyle = 'rgba(4, 12, 16, 0.35)';
+        ctx.beginPath();
+        ctx.roundRect(brick.x + 1, brick.y + 3, brick.w, brick.h, 6);
+        ctx.fill();
+
         ctx.fillStyle = brick.color;
         ctx.beginPath();
-        ctx.roundRect(brick.x, brick.y, brick.w, brick.h, 5);
+        ctx.roundRect(brick.x, brick.y, brick.w, brick.h, 6);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.2)';
-        ctx.fillRect(brick.x + 3, brick.y + 3, brick.w - 6, 3);
+        // Top specular bevel + bottom dark bevel
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(brick.x + 4, brick.y + 2, brick.w - 8, 3);
+        ctx.fillStyle = 'rgba(0,0,0,0.24)';
+        ctx.fillRect(brick.x + 4, brick.y + brick.h - 4, brick.w - 8, 3);
+
         if (brick.unbreakable) {
-          ctx.strokeStyle = '#94a3b8';
+          ctx.strokeStyle = '#cbd5e1';
           ctx.lineWidth = 1.5;
           ctx.strokeRect(brick.x + 3, brick.y + 3, brick.w - 6, brick.h - 6);
+          ctx.fillStyle = '#e2e8f0';
+          for (const [rx, ry] of [
+            [brick.x + 7, brick.y + 7],
+            [brick.x + brick.w - 7, brick.y + 7],
+            [brick.x + 7, brick.y + brick.h - 7],
+            [brick.x + brick.w - 7, brick.y + brick.h - 7],
+          ]) {
+            ctx.beginPath();
+            ctx.arc(rx, ry, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
         } else if ((brick.maxHp ?? 1) > 1 && (brick.hp ?? 1) === brick.maxHp) {
-          ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = 'rgba(255,250,235,0.75)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(brick.x + 1, brick.y + 1, brick.w - 2, brick.h - 2, 5);
           ctx.stroke();
         } else if ((brick.maxHp ?? 1) > 1 && (brick.hp ?? 1) === 1) {
-          ctx.strokeStyle = 'rgba(15,23,42,0.55)';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = 'rgba(15,23,42,0.68)';
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.moveTo(brick.x + 14, brick.y + 3);
-          ctx.lineTo(brick.x + 28, brick.y + 13);
-          ctx.lineTo(brick.x + 20, brick.y + brick.h - 3);
+          ctx.moveTo(brick.x + 16, brick.y + 2);
+          ctx.lineTo(brick.x + 30, brick.y + 13);
+          ctx.lineTo(brick.x + 22, brick.y + brick.h - 2);
           ctx.stroke();
         }
       }
 
-      // Falling power-ups
+      // Falling power-ups with glowing pill capsule
       for (const p of w.powerUps) {
         const meta = POWERUP_META[p.kind];
         ctx.save();
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = meta.color;
         ctx.fillStyle = meta.color;
         ctx.beginPath();
-        ctx.roundRect(p.x - 16, p.y - 10, 32, 20, 6);
+        ctx.roundRect(p.x - 18, p.y - 11, 36, 22, 11);
         ctx.fill();
+        ctx.shadowBlur = 0;
         ctx.fillStyle = '#0f172a';
-        ctx.font = '700 11px sans-serif';
+        ctx.font = '800 12px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(meta.label, p.x, p.y + 0.5);
         ctx.restore();
       }
 
-      // Lasers
-      ctx.fillStyle = '#fb7185';
+      // Glowing Lasers
+      ctx.save();
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#fb7185';
+      ctx.fillStyle = '#fda4af';
       for (const l of w.lasers) {
-        ctx.fillRect(l.x - 2, l.y - 10, 4, 14);
+        ctx.fillRect(l.x - 2, l.y - 12, 4, 16);
       }
+      ctx.restore();
 
-      // Balls + trails
+      // Radiant Balls + smooth trails
       for (const ball of w.balls) {
         ball.trail.forEach((pt, idx) => {
-          ctx.globalAlpha = (idx / ball.trail.length) * 0.35;
-          ctx.fillStyle = '#e5c478';
+          ctx.globalAlpha = (idx / ball.trail.length) * 0.42;
+          ctx.fillStyle = '#f5d47a';
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, (ballR * idx) / ball.trail.length, 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, (ballR * (idx + 2)) / (ball.trail.length + 2), 0, Math.PI * 2);
           ctx.fill();
         });
         ctx.globalAlpha = 1;
-        ctx.fillStyle = '#f5d47a';
+        ctx.save();
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = '#f5d47a';
+        ctx.fillStyle = '#fde68a';
         ctx.beginPath();
         ctx.arc(ball.x, ball.y, ballR, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
         ctx.beginPath();
-        ctx.arc(ball.x - 2.5, ball.y - 2.5, 2.5, 0, Math.PI * 2);
+        ctx.arc(ball.x - 2.5, ball.y - 2.5, 2.8, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
 
-      // Paddle with squash-stretch
+      // Metallic sculpted paddle with glowing end-caps & squash
       const squashY = w.paddleSquash * 3;
-      const squashX = w.paddleSquash * 6;
-      ctx.fillStyle = w.laserMs > 0 ? '#fda4af' : w.wideMs > 0 ? '#6ee7b7' : '#b9d7c0';
-      ctx.beginPath();
-      ctx.roundRect(
-        w.paddleX - squashX / 2,
-        paddleY + squashY,
-        pw + squashX,
-        paddleH - squashY / 2,
-        6,
+      const squashX = w.paddleSquash * 7;
+      const px0 = w.paddleX - squashX / 2;
+      const py0 = paddleY + squashY;
+      const pWidth = pw + squashX;
+      const pHeight = paddleH - squashY / 2;
+      const pGrad = ctx.createLinearGradient(px0, py0, px0, py0 + pHeight);
+      pGrad.addColorStop(
+        0,
+        w.laserMs > 0 ? '#fecdd3' : w.wideMs > 0 ? '#a7f3d0' : '#e2f1e5',
       );
+      pGrad.addColorStop(
+        1,
+        w.laserMs > 0 ? '#e11d48' : w.wideMs > 0 ? '#059669' : '#6f9f85',
+      );
+      ctx.save();
+      ctx.shadowBlur = 12;
+      ctx.shadowColor =
+        w.laserMs > 0 ? '#fb7185' : w.wideMs > 0 ? '#34d399' : '#8fd4b2';
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.roundRect(px0, py0, pWidth, pHeight, 6);
       ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#f5d47a';
+      ctx.fillRect(px0 + 4, py0 + 2, 8, pHeight - 4);
+      ctx.fillRect(px0 + pWidth - 12, py0 + 2, 8, pHeight - 4);
+      if (w.laserMs > 0) {
+        ctx.fillStyle = '#fb7185';
+        ctx.fillRect(px0 + 8, py0 - 6, 4, 6);
+        ctx.fillRect(px0 + pWidth - 12, py0 - 6, 4, 6);
+      }
+      ctx.restore();
 
       drawParticles(ctx, particlesRef.current);
       drawPopups(ctx, popupsRef.current);
@@ -716,7 +795,7 @@ const GameBreakout = () => {
         target={hud.totalBricks}
         feedback={hud.combo >= 2 ? `${t('arcade.combo')} ×${hud.combo}` : undefined}
       />
-      <div className="arcade-canvas-frame" style={{ width: '100%' }}>
+      <div className="arcade-canvas-frame" style={{ width: 'min(100%, 102dvh, 980px)' }}>
         <canvas
           ref={canvasRef}
           width={W}

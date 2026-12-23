@@ -238,33 +238,38 @@
 
 .game-shell .tetris-game {
   padding: 0;
-  border-radius: 14px;
+  border-radius: 18px;
+  border: 2px solid #c6a56499;
   overflow: hidden;
-  background: #10242e;
+  background: linear-gradient(155deg, #10242e 0%, #09151c 100%);
+  box-shadow:
+    0 6px 0 #0b1820,
+    0 24px 52px -20px #061016b8;
 }
 .game-shell .tetris-shell {
   display: grid;
   min-height: 0;
-  grid-template-columns: minmax(0, 1fr) 190px;
-  gap: 14px;
-  padding: 14px;
+  grid-template-columns: minmax(0, 1fr) 212px;
+  gap: 16px;
+  padding: 16px;
 }
 .game-shell .tetris-stage {
   min-height: 0;
-  height: min(64dvh, 620px);
-  border-radius: 10px;
-  box-shadow: none;
+  height: min(76dvh, 800px);
+  border-radius: 12px;
+  border: 1px solid rgba(198, 165, 100, 0.35);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.45);
   touch-action: none;
 }
 .game-shell .tetris-side {
   gap: 12px;
 }
 .game-shell .tetris-card {
-  border-radius: 10px;
-  padding: 13px;
-  box-shadow: none;
-  background: #1a303a;
-  border-color: #3a505a;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: linear-gradient(160deg, #1a333e 0%, #12252e 100%);
+  border: 1px solid rgba(198, 165, 100, 0.28);
 }
 .game-shell .tetris-stats {
   gap: 9px;

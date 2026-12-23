@@ -16,7 +16,7 @@
 @keyframes merge-pop {
   0% {
     opacity: 0;
-    transform: scale(0.75);
+    transform: scale(0.74);
   }
   45% {
     opacity: 1;
@@ -42,12 +42,12 @@
 
 @keyframes board-milestone-ring {
   0% {
-    opacity: 0.75;
-    transform: scale(0.6);
+    opacity: 0.82;
+    transform: scale(0.65);
   }
   100% {
     opacity: 0;
-    transform: scale(1.35);
+    transform: scale(1.32);
   }
 }
 
@@ -61,132 +61,166 @@
 }
 
 .puzzle-2048-tile-wrap {
-  padding: clamp(3px, 0.9cqi, 6px);
+  padding: clamp(4px, 1cqi, 8px);
   transition: transform 105ms cubic-bezier(0.22, 0.61, 0.36, 1);
   will-change: transform;
 }
 
 .puzzle-2048-cell-slot {
-  padding: clamp(3px, 0.9cqi, 6px);
+  padding: clamp(4px, 1cqi, 8px);
 }
 
 .puzzle-2048-cell-bg {
-  background: #cdc1b4;
+  background: linear-gradient(160deg, #bdb2a1 0%, #cdc2b2 100%);
+  box-shadow: inset 0 2px 5px rgba(23, 35, 44, 0.16);
 }
 
 .dark .puzzle-2048-cell-bg {
-  background: #2f3e40;
+  background: linear-gradient(160deg, #1b2a30 0%, #24363d 100%);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.42);
 }
 
 .puzzle-2048-tile-consumed {
   animation: tile-consumed-fade 120ms ease-out forwards;
 }
 
-/* Cohesive warm-to-jewel palette */
+/* Tactile ceramic-mahjong tile craft */
+.puzzle-2048-tile {
+  font-family: Georgia, 'Noto Serif SC', serif;
+  font-size: clamp(22px, 10.5cqi, 64px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  border-radius: clamp(8px, 1.8cqi, 14px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.16),
+    0 5px 12px -4px rgba(20, 32, 42, 0.32);
+}
+
 .tile-2 {
-  background: #eee4da;
-  color: #6b6157;
+  background: linear-gradient(160deg, #f6efe6 0%, #e7dccd 100%);
+  color: #5f554b;
 }
 .tile-4 {
-  background: #ede0c8;
-  color: #6b6157;
+  background: linear-gradient(160deg, #f3e6cf 0%, #e3d0b0 100%);
+  color: #5a4f44;
 }
 .tile-8 {
-  background: #f2b179;
-  color: #f9f6f2;
+  background: linear-gradient(155deg, #f7be85 0%, #e69853 100%);
+  color: #fffdf8;
+  text-shadow: 0 1px 2px rgba(120, 52, 12, 0.25);
 }
 .tile-16 {
-  background: #f59563;
-  color: #f9f6f2;
+  background: linear-gradient(155deg, #fa9f6c 0%, #e67641 100%);
+  color: #fffdf8;
+  text-shadow: 0 1px 2px rgba(120, 38, 12, 0.28);
 }
 .tile-32 {
-  background: #f67c5f;
-  color: #f9f6f2;
+  background: linear-gradient(155deg, #fb8367 0%, #dc583c 100%);
+  color: #fffdf8;
+  text-shadow: 0 1px 2px rgba(100, 22, 12, 0.3);
 }
 .tile-64 {
-  background: #e8553b;
-  color: #f9f6f2;
+  background: linear-gradient(155deg, #ef5d43 0%, #bf3524 100%);
+  color: #fffdf8;
+  text-shadow: 0 1px 2px rgba(80, 12, 8, 0.35);
 }
 .tile-128 {
-  background: #edcf72;
+  background: linear-gradient(145deg, #f5db80 0%, #dfb84a 100%);
   color: #fffdf8;
+  text-shadow: 0 1px 3px rgba(112, 76, 8, 0.32);
   box-shadow:
-    0 0 22px 4px rgba(243, 215, 116, 0.35),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    inset 0 2px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -3px 0 rgba(125, 84, 12, 0.28),
+    0 0 22px 4px rgba(243, 215, 116, 0.38);
 }
 .tile-256 {
-  background: #edcc61;
+  background: linear-gradient(145deg, #f6d569 0%, #d9a734 100%);
   color: #fffdf8;
+  text-shadow: 0 1px 3px rgba(112, 72, 8, 0.35);
   box-shadow:
-    0 0 26px 6px rgba(243, 215, 116, 0.45),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    inset 0 2px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -3px 0 rgba(125, 78, 12, 0.3),
+    0 0 26px 6px rgba(243, 215, 116, 0.48);
 }
 .tile-512 {
-  background: #edc850;
+  background: linear-gradient(145deg, #f6cc52 0%, #d39620 100%);
   color: #fffdf8;
+  text-shadow: 0 1px 3px rgba(100, 62, 6, 0.38);
   box-shadow:
-    0 0 28px 8px rgba(243, 215, 116, 0.52),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+    inset 0 2px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -3px 0 rgba(115, 68, 8, 0.32),
+    0 0 30px 8px rgba(243, 215, 116, 0.55);
 }
 .tile-1024 {
-  background: #ebba34;
+  background: linear-gradient(145deg, #f4be3a 0%, #c88014 100%);
   color: #fffdf8;
+  text-shadow: 0 1px 3px rgba(90, 50, 4, 0.42);
   box-shadow:
-    0 0 32px 9px rgba(235, 186, 52, 0.58),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+    inset 0 2px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -3px 0 rgba(100, 55, 4, 0.34),
+    0 0 34px 10px rgba(235, 186, 52, 0.62);
 }
 .tile-2048 {
-  background: linear-gradient(135deg, #f3c83d 0%, #d9822b 100%);
+  background: linear-gradient(135deg, #fae06a 0%, #e8a427 52%, #c96918 100%);
   color: #fffdf8;
+  text-shadow: 0 2px 4px rgba(85, 38, 4, 0.48);
   box-shadow:
-    0 0 36px 12px rgba(237, 194, 46, 0.65),
-    inset 0 0 0 2px rgba(255, 250, 224, 0.45);
+    inset 0 2px 0 rgba(255, 252, 232, 0.65),
+    inset 0 -3px 0 rgba(110, 48, 8, 0.38),
+    0 0 40px 12px rgba(237, 194, 46, 0.72);
 }
 .tile-4096 {
-  background: linear-gradient(135deg, #c85542 0%, #8e2d48 100%);
+  background: linear-gradient(135deg, #dc624c 0%, #8e2744 100%);
   color: #fffdf8;
   box-shadow:
-    0 0 36px 10px rgba(200, 85, 66, 0.55),
-    inset 0 0 0 2px rgba(255, 232, 220, 0.35);
+    inset 0 2px 0 rgba(255, 232, 224, 0.42),
+    inset 0 -3px 0 rgba(60, 12, 24, 0.42),
+    0 0 36px 10px rgba(200, 85, 66, 0.58);
 }
 .tile-8192 {
-  background: linear-gradient(135deg, #3d8070 0%, #1d4e56 100%);
+  background: linear-gradient(135deg, #499784 0%, #194b54 100%);
   color: #fffdf8;
   box-shadow:
-    0 0 36px 10px rgba(61, 128, 112, 0.55),
-    inset 0 0 0 2px rgba(220, 250, 240, 0.35);
+    inset 0 2px 0 rgba(220, 252, 244, 0.42),
+    inset 0 -3px 0 rgba(10, 32, 38, 0.45),
+    0 0 36px 10px rgba(61, 128, 112, 0.58);
 }
 .tile-super {
-  background: linear-gradient(135deg, #3c3a32 0%, #1b1a17 100%);
+  background: linear-gradient(135deg, #3c3a32 0%, #151411 100%);
   color: #f6e095;
   box-shadow:
-    0 0 36px 12px rgba(243, 215, 116, 0.72),
-    inset 0 0 0 2px rgba(246, 224, 149, 0.45);
+    inset 0 2px 0 rgba(246, 224, 149, 0.45),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.55),
+    0 0 36px 12px rgba(243, 215, 116, 0.72);
 }
 
 .game-stage .puzzle-2048 {
-  max-width: 640px;
+  width: 100%;
+  max-width: min(100%, 70dvh, 720px);
 }
 .puzzle-2048 .game-progress,
 .puzzle-2048 .arcade-session-note {
-  max-width: 640px;
+  max-width: 100%;
 }
 .puzzle-2048-board {
   container-type: inline-size;
-  border: 1px solid #a99e8b;
-  border-radius: 15px;
-  background: #b9af9e;
+  border: 2px solid #b89a66;
+  border-radius: 18px;
+  background: linear-gradient(155deg, #a89d8b 0%, #968a78 100%);
   box-shadow:
-    inset 0 0 0 3px #d8d0bf,
-    0 18px 36px -22px #172c3850;
+    inset 0 0 0 4px #d7cebc,
+    0 6px 0 #7b7060,
+    0 24px 48px -22px #172c3875;
   touch-action: none;
 }
 .dark .puzzle-2048-board {
-  background: #3c4b4c;
-  border-color: #697778;
+  background: linear-gradient(155deg, #2b3a3e 0%, #1f2c30 100%);
+  border-color: #c6a56488;
   box-shadow:
-    inset 0 0 0 3px #4b5b5b,
-    0 18px 36px -22px #0009;
+    inset 0 0 0 4px #3c4f54,
+    0 6px 0 #10191d,
+    0 24px 48px -22px #000b;
 }
 .puzzle-2048-burst {
   position: absolute;
@@ -199,41 +233,35 @@
 }
 
 /* Container-relative font sizes tuned to board size & digit count */
-.puzzle-2048-tile {
-  font-family: Georgia, 'Noto Serif SC', serif;
-  font-size: clamp(18px, 10cqi, 56px);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
 .puzzle-2048-board[data-board-size='3'] .puzzle-2048-tile {
-  font-size: clamp(24px, 12.5cqi, 64px);
+  font-size: clamp(26px, 13cqi, 72px);
 }
 .puzzle-2048-board[data-board-size='5'] .puzzle-2048-tile {
-  font-size: clamp(15px, 8cqi, 44px);
+  font-size: clamp(16px, 8.2cqi, 48px);
 }
 .puzzle-2048-tile[data-digits='3'] {
-  font-size: clamp(16px, 8.2cqi, 46px);
+  font-size: clamp(18px, 8.5cqi, 52px);
 }
 .puzzle-2048-tile[data-digits='4'] {
-  font-size: clamp(13px, 6.5cqi, 36px);
+  font-size: clamp(14px, 6.8cqi, 40px);
 }
 .puzzle-2048-tile[data-digits='5'] {
-  font-size: clamp(11px, 5.2cqi, 28px);
+  font-size: clamp(12px, 5.4cqi, 32px);
 }
 
 .puzzle-2048-gain {
   position: absolute;
   z-index: 34;
-  top: 12px;
+  top: 14px;
   right: 18px;
   pointer-events: none;
   color: #fff9ed;
-  background: #c85542;
-  border-radius: 8px;
-  padding: 6px 12px;
-  font-size: 18px;
+  background: linear-gradient(135deg, #d8624d 0%, #b53f2e 100%);
+  border-radius: 10px;
+  padding: 6px 14px;
+  font-size: 20px;
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(200, 85, 66, 0.35);
+  box-shadow: 0 8px 20px rgba(200, 85, 66, 0.42);
   animation: score-rise 780ms ease-out both;
 }
 @keyframes score-rise {
@@ -243,11 +271,11 @@
   }
   20% {
     opacity: 1;
-    transform: translateY(0) scale(1.06);
+    transform: translateY(0) scale(1.08);
   }
   to {
     opacity: 0;
-    transform: translateY(-18px) scale(0.96);
+    transform: translateY(-20px) scale(0.96);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -504,7 +504,7 @@ const GameTetris3D = ({
         className={`tetris-game tetris-theme-${theme}`}
         style={{ minHeight: 0, width: '100%' }}
       >
-        <main className="tetris-shell">
+        <div className="tetris-shell">
           <section
             className="tetris-stage"
             aria-label={t('tetris.stageAria')}
@@ -622,7 +622,7 @@ const GameTetris3D = ({
               </div>
             </div>
           </aside>
-        </main>
+        </div>
 
         <fieldset className="tetris-mobile-controls">
           <legend className="sr-only">{t('category.mini.name')}</legend>

@@ -323,7 +323,7 @@ const GameRubiks = ({
       )}
       <div
         className="rubiks-stage-shell relative w-full overflow-hidden rounded-2xl"
-        style={{ display: 'block', height: 'min(60dvh, 620px)' }}
+        style={{ display: 'block', height: 'min(76dvh, 800px)' }}
       >
         <div ref={stageRef} className="rubiks-stage h-full w-full" />
         <GameResultOverlay
@@ -342,6 +342,24 @@ const GameRubiks = ({
               : 'Drag cube to turn · Drag background to orbit · R/U/F/L/D/B'}
           </span>
         </div>
+      </div>
+      <div
+        className="rubiks-notation-bar"
+        role="group"
+        aria-label={locale === 'zh' ? '快捷转动公式' : 'Quick face turns'}
+      >
+        {['R', "R'", 'U', "U'", 'F', "F'", 'L', "L'", 'D', "D'", 'B', "B'"].map(
+          (move) => (
+            <button
+              key={move}
+              type="button"
+              disabled={paused || busy}
+              onClick={() => engineRef.current?.applyNotationMove?.(move)}
+            >
+              {move}
+            </button>
+          ),
+        )}
       </div>
     </GameShell>
   );

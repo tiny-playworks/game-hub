@@ -3,6 +3,8 @@ import {
   Expand,
   Gamepad2,
   Lightbulb,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
   Settings,
@@ -83,11 +85,12 @@ export const GameShell = ({
   settings,
   autoStart = true,
 }: GameShellProps) => {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const arcade = useOptionalArcade();
   const profile = usePlayerProfile();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideExpanded, setGuideExpanded] = useState(false);
+  const [wideStage, setWideStage] = useState(false);
   const beforeSettings = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const id = gameId ?? arcade?.gameId;
@@ -165,6 +168,7 @@ export const GameShell = ({
     <div
       ref={root}
       data-game-shell={id}
+      data-wide-stage={wideStage ? 'true' : undefined}
       data-presentation={profile.riichiSettings.presentation}
       onPointerDownCapture={unlockAudioContext}
       onKeyDownCapture={unlockAudioContext}
@@ -230,6 +234,39 @@ export const GameShell = ({
                 <Settings className="size-4" />
               </Button>
             )}
+            {guide && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="game-shell-wide-toggle"
+                aria-pressed={wideStage}
+                aria-label={
+                  locale === 'zh'
+                    ? wideStage
+                      ? '显示玩法侧栏'
+                      : '宽屏专注模式'
+                    : wideStage
+                      ? 'Show guide panel'
+                      : 'Wide focus mode'
+                }
+                title={
+                  locale === 'zh'
+                    ? wideStage
+                      ? '显示玩法侧栏'
+                      : '宽屏专注模式'
+                    : wideStage
+                      ? 'Show guide panel'
+                      : 'Wide focus mode'
+                }
+                onClick={() => setWideStage((v) => !v)}
+              >
+                {wideStage ? (
+                  <PanelRightOpen className="size-4" />
+                ) : (
+                  <PanelRightClose className="size-4" />
+                )}
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -243,7 +280,12 @@ export const GameShell = ({
         </div>
       </header>
 
-      <main className={cn('game-workspace', !guide && 'game-workspace-wide')}>
+      <main
+        className={cn(
+          'game-workspace',
+          (!guide || wideStage) && 'game-workspace-wide',
+        )}
+      >
         <section className="game-play-column" aria-label={title}>
           <div className="game-session-bar">
             <div className="game-scoreboard">

@@ -680,20 +680,62 @@ const GameShooter = () => {
       ctx.save();
       ctx.translate(off.x, off.y);
 
-      ctx.fillStyle = '#0e202a';
+      // Deep cosmic nebula backdrop + 3-layer parallax starfield
+      const spaceGrad = ctx.createLinearGradient(0, 0, 0, SHOOTER.h);
+      spaceGrad.addColorStop(0, '#07121b');
+      spaceGrad.addColorStop(0.5, '#0d2230');
+      spaceGrad.addColorStop(1, '#091822');
+      ctx.fillStyle = spaceGrad;
       ctx.fillRect(0, 0, SHOOTER.w, SHOOTER.h);
 
-      // 3-layer parallax starfield
-      for (let i = 0; i < 64; i++) {
+      const nebula1 = ctx.createRadialGradient(90, 140, 10, 90, 140, 170);
+      nebula1.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
+      nebula1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = nebula1;
+      ctx.fillRect(0, 0, SHOOTER.w, SHOOTER.h);
+
+      const nebula2 = ctx.createRadialGradient(320, 390, 10, 320, 390, 190);
+      nebula2.addColorStop(0, 'rgba(200, 85, 66, 0.12)');
+      nebula2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = nebula2;
+      ctx.fillRect(0, 0, SHOOTER.w, SHOOTER.h);
+
+      for (let i = 0; i < 72; i++) {
         const layer = (i % 3) + 1;
         const x = (i * 97 + 31) % SHOOTER.w;
-        const spd = layer * 14;
+        const spd = layer * 18;
         const y =
           (i * 71 + (isMotionReduced() ? 0 : w.elapsed * spd)) % SHOOTER.h;
         ctx.fillStyle =
-          layer === 3 ? '#e2c97a' : layer === 2 ? '#8bb3be' : '#3a5561';
-        const sz = layer === 3 ? 2.2 : layer === 2 ? 1.6 : 1;
-        ctx.fillRect(x, y, sz, sz);
+          layer === 3 ? '#f0d88b' : layer === 2 ? '#8bb3be' : '#3d5a68';
+        const sz = layer === 3 ? 2.2 : layer === 2 ? 1.5 : 1;
+        ctx.fillRect(x, y, sz, layer === 3 ? sz * 2.2 : sz);
+      }
+
+      // Active weapon timer badges inside stage
+      let buffX = 12;
+      if (w.spreadMs > 0) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.beginPath();
+        ctx.roundRect(buffX, 32, 74, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(buffX + 4, 48, 66 * (w.spreadMs / 10000), 2.5);
+        ctx.font = '700 10px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('SPREAD', buffX + 7, 43);
+        buffX += 82;
+      }
+      if (w.rapidMs > 0) {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.beginPath();
+        ctx.roundRect(buffX, 32, 68, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(buffX + 4, 48, 60 * (w.rapidMs / 10000), 2.5);
+        ctx.font = '700 10px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('RAPID', buffX + 7, 43);
       }
 
       // Pickups
@@ -757,24 +799,32 @@ const GameShooter = () => {
         }
       }
 
-      // Bullets
+      // Glowing Plasma Bullets
+      ctx.save();
       for (const b of w.bullets) {
         if (b.enemy) {
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = '#fb7185';
           ctx.fillStyle = '#fb7185';
           ctx.beginPath();
-          ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, 4.4, 0, Math.PI * 2);
           ctx.fill();
+          ctx.shadowBlur = 0;
           ctx.fillStyle = '#fff1f2';
           ctx.beginPath();
-          ctx.arc(b.x, b.y, 1.8, 0, Math.PI * 2);
+          ctx.arc(b.x, b.y, 2, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.fillStyle = w.spreadMs > 0 ? '#fde047' : '#f0cd7f';
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = w.spreadMs > 0 ? '#fde047' : '#38bdf8';
+          ctx.fillStyle = w.spreadMs > 0 ? '#fde047' : '#bae6fd';
           ctx.beginPath();
-          ctx.roundRect(b.x, b.y, SHOOTER.bulletW, SHOOTER.bulletH, 2);
+          ctx.roundRect(b.x, b.y, SHOOTER.bulletW, SHOOTER.bulletH + 2, 2);
           ctx.fill();
+          ctx.shadowBlur = 0;
         }
       }
+      ctx.restore();
 
       for (const e of w.enemies) drawEnemy(e);
 
@@ -912,7 +962,7 @@ const GameShooter = () => {
         value={`${hud.kills} ${locale === 'zh' ? '击坠' : 'kills'}`}
         feedback={`${t('arcade.survival')} ${hud.seconds}s`}
       />
-      <div className="arcade-canvas-frame" style={{ width: 'min(100%, 420px)' }}>
+      <div className="arcade-canvas-frame" style={{ width: 'min(100%, 60dvh, 540px)' }}>
         <canvas
           ref={canvasRef}
           width={SHOOTER.w}

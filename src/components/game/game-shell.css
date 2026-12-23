@@ -56,10 +56,10 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  max-width: 1360px;
-  min-height: 78px;
-  gap: 20px;
-  padding: 12px 32px;
+  max-width: 1520px;
+  min-height: 62px;
+  gap: 16px;
+  padding: 8px 28px;
   margin: 0 auto;
 }
 .game-shell-back {
@@ -133,38 +133,49 @@
 }
 .game-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 760px) 250px;
-  gap: 28px;
-  max-width: 1180px;
+  grid-template-columns: minmax(0, 1fr) 252px;
+  gap: 24px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 28px 26px 48px;
+  padding: 18px 24px 36px;
   align-items: start;
 }
 .game-workspace-wide {
   display: block;
+  max-width: 1260px;
+}
+.game-shell[data-wide-stage='true'] .game-guide {
+  display: none;
 }
 .game-play-column {
   min-width: 0;
-  padding: 20px;
+  padding: 18px 22px 22px;
   border: 1px solid var(--arcade-line);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--arcade-paper) 86%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--arcade-paper) 90%, transparent);
   box-shadow:
-    inset 0 0 0 4px color-mix(in srgb, var(--arcade-gold) 5%, transparent),
-    0 12px 32px -18px #14253430;
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 0 4px color-mix(in srgb, var(--arcade-gold) 6%, transparent),
+    0 18px 42px -22px #14253440;
+}
+.dark .game-play-column {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 4px color-mix(in srgb, var(--arcade-gold) 7%, transparent),
+    0 20px 48px -20px #000a;
 }
 .game-session-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin: 0 auto 20px;
+  gap: 10px;
+  margin: 0 auto 14px;
 }
 .game-scoreboard {
   display: flex;
   align-items: stretch;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .game-scoreboard .game-pill {
@@ -172,21 +183,22 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 3px;
-  min-width: 96px;
+  gap: 2px;
+  min-width: 92px;
   max-width: 100%;
-  min-height: 70px;
-  padding: 10px 16px;
+  min-height: 54px;
+  padding: 7px 14px;
   background: linear-gradient(
-    135deg,
+    145deg,
     var(--arcade-surface),
-    color-mix(in srgb, var(--arcade-paper) 80%, var(--arcade-surface))
+    color-mix(in srgb, var(--arcade-paper) 75%, var(--arcade-surface))
   );
   color: var(--arcade-ink);
   border: 1px solid var(--arcade-line);
   border-radius: 10px;
-  font-size: 12px;
-  line-height: 1.3;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  font-size: 11px;
+  line-height: 1.25;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -197,9 +209,10 @@
 .game-scoreboard .game-pill > :last-child {
   color: var(--arcade-ink);
   font:
-    650 28px/1.1 Georgia,
+    700 23px/1.1 Georgia,
     'Noto Serif SC',
     serif;
+  font-variant-numeric: tabular-nums;
 }
 .game-scoreboard [data-personal-best] > span {
   display: block;
@@ -329,22 +342,11 @@
 }
 .game-progress {
   width: 100%;
-  max-width: 520px;
-  margin: 0 auto 18px;
+  max-width: 780px;
+  margin: 0 auto 12px;
 }
 .game-stage > .game-progress {
-  max-width: 520px;
-}
-.game-shell[data-game-shell='2048'] .game-workspace,
-.game-shell[data-game-shell='memory'] .game-workspace,
-.game-shell[data-game-shell='tictactoe'] .game-workspace,
-.game-shell[data-game-shell='guess-number'] .game-workspace {
-  grid-template-columns: minmax(0, 580px) 250px;
-  max-width: 950px;
-}
-.game-shell[data-game-shell='2048'] .game-workspace {
-  grid-template-columns: minmax(0, 720px) 300px;
-  max-width: 1140px;
+  max-width: 780px;
 }
 .game-shell[data-game-shell='2048'] .game-guide-goal h2 {
   padding: 18px;
@@ -451,12 +453,13 @@
 .arcade-canvas-frame {
   position: relative;
   overflow: hidden;
-  border-radius: 14px;
-  border: 1px solid #b99a60;
-  background: #10242b;
+  border-radius: 18px;
+  border: 2px solid #c6a564b3;
+  background: #0d1d24;
   box-shadow:
-    0 4px 0 #172a3a,
-    0 16px 40px -20px #10242b80;
+    inset 0 0 0 1px rgba(255, 245, 220, 0.14),
+    0 6px 0 #132331,
+    0 24px 54px -20px #09151db8;
   max-width: 100%;
 }
 .arcade-canvas-frame canvas {
@@ -470,8 +473,8 @@
   justify-content: space-between;
   gap: 16px;
   width: 100%;
-  max-width: 520px;
-  margin: 14px auto 0;
+  max-width: 780px;
+  margin: 12px auto 0;
   font-size: 12px;
   color: var(--arcade-muted);
   font-variant-numeric: tabular-nums;
@@ -684,7 +687,8 @@
     gap: 0;
   }
   .game-shell-back > span,
-  .game-shell-tools .game-shell-fullscreen {
+  .game-shell-tools .game-shell-fullscreen,
+  .game-shell-tools .game-shell-wide-toggle {
     display: none;
   }
   .game-shell-heading {

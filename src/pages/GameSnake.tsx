@@ -63,20 +63,25 @@ function createGridCache(obstacles: SnakeCell[]): HTMLCanvasElement | null {
   const g = off.getContext('2d');
   if (!g) return null;
 
-  g.fillStyle = '#11292f';
+  // Ambient jade lacquer radial spotlight
+  const bg = g.createRadialGradient(W * 0.5, H * 0.42, 30, W * 0.5, H * 0.5, W * 0.72);
+  bg.addColorStop(0, '#183a41');
+  bg.addColorStop(0.65, '#10282e');
+  bg.addColorStop(1, '#09191d');
+  g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
   // Subtle alternating checker tile tint
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       if ((r + c) % 2 === 0) {
-        g.fillStyle = 'rgba(171, 202, 185, 0.025)';
+        g.fillStyle = 'rgba(195, 224, 206, 0.03)';
         g.fillRect(c * CELL, r * CELL, CELL, CELL);
       }
     }
   }
 
-  g.strokeStyle = 'rgba(171, 202, 185, 0.06)';
+  g.strokeStyle = 'rgba(195, 224, 206, 0.05)';
   g.lineWidth = 1;
   for (let i = 0; i <= W; i += CELL) {
     g.beginPath();
@@ -89,16 +94,26 @@ function createGridCache(obstacles: SnakeCell[]): HTMLCanvasElement | null {
     g.stroke();
   }
 
-  // Obstacles
+  // Carved beveled stone obstacles with soft drop shadow
   for (const o of obstacles) {
     const x = o.x * CELL;
     const y = o.y * CELL;
-    g.fillStyle = '#334e54';
+    g.fillStyle = 'rgba(4, 12, 16, 0.45)';
+    g.beginPath();
+    g.roundRect(x + 3, y + 4, CELL - 4, CELL - 4, 5);
+    g.fill();
+
+    const stone = g.createLinearGradient(x, y, x, y + CELL);
+    stone.addColorStop(0, '#4f6f74');
+    stone.addColorStop(1, '#2a4247');
+    g.fillStyle = stone;
     g.beginPath();
     g.roundRect(x + 2, y + 2, CELL - 4, CELL - 4, 5);
     g.fill();
-    g.strokeStyle = '#607f82';
-    g.lineWidth = 1.5;
+    g.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    g.fillRect(x + 4, y + 3, CELL - 8, 2);
+    g.strokeStyle = '#739598';
+    g.lineWidth = 1;
     g.stroke();
   }
   return off;
@@ -379,7 +394,7 @@ const GameSnake = () => {
         ctx.strokeRect(2, 2, W - 4, H - 4);
       }
 
-      // Draw Food
+      // Draw Food with distinct luminous silhouette & aura
       const food = state.food;
       if (food.x >= 0 && food.y >= 0) {
         const fx = food.x * CELL + CELL / 2;
@@ -387,31 +402,47 @@ const GameSnake = () => {
         const color = FOOD_COLOR[food.type];
         const pulse = isMotionReduced()
           ? 0
-          : Math.sin(timestamp / (food.type === 'normal' ? 220 : 110)) * 1.6;
+          : Math.sin(timestamp / (food.type === 'normal' ? 200 : 100)) * 1.8;
         ctx.save();
-        ctx.shadowBlur = food.type === 'normal' ? 10 : 16;
+        // Soft ambient glow halo
+        const halo = ctx.createRadialGradient(fx, fy, 2, fx, fy, CELL * 0.95);
+        halo.addColorStop(0, `${color}66`);
+        halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(fx, fy, CELL * 0.95, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = food.type === 'normal' ? 12 : 18;
         ctx.shadowColor = color;
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.arc(fx, fy, CELL / 2 - 3 + pulse, 0, Math.PI * 2);
+        ctx.arc(fx, fy, CELL / 2 - 3 + pulse * 0.7, 0, Math.PI * 2);
         ctx.fill();
-        // Gloss highlight
         ctx.shadowBlur = 0;
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
-        ctx.beginPath();
-        ctx.arc(fx - 3, fy - 3, 2.4, 0, Math.PI * 2);
-        ctx.fill();
 
-        if (food.type !== 'normal') {
+        // Gloss highlight & leaf stem on normal berry
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.arc(fx - 3, fy - 3, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        if (food.type === 'normal') {
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(fx, fy - CELL / 2 + 4);
+          ctx.quadraticCurveTo(fx + 4, fy - CELL / 2, fx + 6, fy - CELL / 2 + 3);
+          ctx.stroke();
+        } else {
           const maxTimer = food.type === 'golden' ? 6000 : 8000;
           const pct = Math.max(0, food.timer / maxTimer);
           ctx.strokeStyle = color;
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.arc(
             fx,
             fy,
-            CELL / 2 + 3,
+            CELL / 2 + 3.5,
             -Math.PI / 2,
             -Math.PI / 2 + Math.PI * 2 * pct,
           );
@@ -420,14 +451,13 @@ const GameSnake = () => {
         ctx.restore();
       }
 
-      // Draw smooth interpolated continuous snake body
+      // Draw smooth interpolated continuous snake body with depth & scales
       const lerpT =
         playing && !isMotionReduced()
           ? Math.max(0, Math.min(1, (timestamp - state.lastTick) / state.currentSpeed))
           : 1;
       const points = state.snake.map((curr, i) => {
         const prev = state.prevSnake[Math.min(i, state.prevSnake.length - 1)] ?? curr;
-        // Skip wrapping jump interpolation across opposite edges
         if (Math.abs(curr.x - prev.x) > 1 || Math.abs(curr.y - prev.y) > 1) {
           return { x: curr.x * CELL + CELL / 2, y: curr.y * CELL + CELL / 2 };
         }
@@ -437,27 +467,37 @@ const GameSnake = () => {
         };
       });
 
-      const ghostAlpha = state.ghostRemainingMs > 0 ? 0.72 : 1;
+      const ghostAlpha = state.ghostRemainingMs > 0 ? 0.76 : 1;
       ctx.save();
       ctx.globalAlpha = ghostAlpha;
-      // Draw connected segments from tail to head so seams never break even on wraps
+
+      // Ground drop shadow under snake
+      ctx.fillStyle = 'rgba(4, 12, 16, 0.38)';
       for (let i = points.length - 1; i >= 0; i--) {
         const pct = i / Math.max(1, points.length - 1);
-        const r = Math.floor(124 - pct * 60);
-        const g = Math.floor(204 - pct * 78);
-        const b = Math.floor(160 - pct * 48);
+        const radius = i === 0 ? CELL * 0.48 : CELL * (0.43 - pct * 0.12);
+        ctx.beginPath();
+        ctx.arc(points[i].x + 2, points[i].y + 3, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = points.length - 1; i >= 0; i--) {
+        const pct = i / Math.max(1, points.length - 1);
+        const r = Math.floor(136 - pct * 66);
+        const g = Math.floor(214 - pct * 78);
+        const b = Math.floor(168 - pct * 50);
         const segColor =
           state.ghostRemainingMs > 0
-            ? `rgb(${Math.floor(80 + (1 - pct) * 40)}, ${Math.floor(215 - pct * 55)}, ${Math.floor(175 - pct * 40)})`
+            ? `rgb(${Math.floor(86 + (1 - pct) * 52)}, ${Math.floor(225 - pct * 55)}, ${Math.floor(185 - pct * 40)})`
             : `rgb(${r}, ${g}, ${b})`;
         const radius =
-          (i === 0 ? CELL * 0.48 + state.eatPulse * 2.6 : CELL * (0.44 - pct * 0.1));
+          i === 0 ? CELL * 0.49 + state.eatPulse * 2.8 : CELL * (0.44 - pct * 0.12);
 
         if (i < points.length - 1) {
           const next = points[i + 1];
           if (Math.hypot(points[i].x - next.x, points[i].y - next.y) < CELL * 1.8) {
             ctx.strokeStyle = segColor;
-            ctx.lineWidth = radius * 1.9;
+            ctx.lineWidth = radius * 1.92;
             ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(points[i].x, points[i].y);
@@ -469,31 +509,71 @@ const GameSnake = () => {
         ctx.beginPath();
         ctx.arc(points[i].x, points[i].y, radius, 0, Math.PI * 2);
         ctx.fill();
+
+        // Subtle dorsal scale specular sheen
+        if (i > 0 && i % 2 === 1) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.beginPath();
+          ctx.arc(points[i].x - 1.5, points[i].y - 1.5, radius * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
-      // Expressive eyes on head
+      // Expressive eyes that track food direction
       const headPt = points[0];
       const horizontal = state.dir === 'left' || state.dir === 'right';
       const fwd = state.dir === 'right' || state.dir === 'down' ? 4.5 : -4.5;
-      for (const side of [-4.5, 4.5]) {
+      const lookAngle = Math.atan2(
+        food.y * CELL + CELL / 2 - headPt.y,
+        food.x * CELL + CELL / 2 - headPt.x,
+      );
+      for (const side of [-4.6, 4.6]) {
         const ex = headPt.x + (horizontal ? fwd : side);
         const ey = headPt.y + (horizontal ? side : fwd);
         ctx.fillStyle = '#f8fafc';
         ctx.beginPath();
-        ctx.arc(ex, ey, 3.1, 0, Math.PI * 2);
+        ctx.arc(ex, ey, 3.3, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#0f2329';
         ctx.beginPath();
         ctx.arc(
-          ex + (horizontal ? Math.sign(fwd) * 1.1 : 0),
-          ey + (horizontal ? 0 : Math.sign(fwd) * 1.1),
-          1.6,
+          ex + Math.cos(lookAngle) * 1.3,
+          ey + Math.sin(lookAngle) * 1.3,
+          1.7,
           0,
           Math.PI * 2,
         );
         ctx.fill();
       }
       ctx.restore();
+
+      // Active buff badges inside canvas
+      let badgeX = 10;
+      if (state.ghostRemainingMs > 0) {
+        const pct = state.ghostRemainingMs / 6000;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.beginPath();
+        ctx.roundRect(badgeX, 10, 86, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = '#34d399';
+        ctx.fillRect(badgeX + 4, 25, 78 * pct, 3);
+        ctx.font = '700 11px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('GHOST', badgeX + 8, 21);
+        badgeX += 94;
+      }
+      if (state.slowRemainingMs > 0) {
+        const pct = state.slowRemainingMs / 7000;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.beginPath();
+        ctx.roundRect(badgeX, 10, 80, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(badgeX + 4, 25, 72 * pct, 3);
+        ctx.font = '700 11px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('SLOW', badgeX + 8, 21);
+      }
 
       drawParticles(ctx, particlesRef.current);
       drawPopups(ctx, popupsRef.current);

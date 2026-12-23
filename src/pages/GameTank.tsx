@@ -608,44 +608,84 @@ const GameTank = () => {
       ctx.save();
       ctx.translate(off.x, off.y);
 
-      ctx.fillStyle = '#192432';
+      ctx.fillStyle = '#141e2a';
       ctx.fillRect(0, 0, W, H);
+      // Subtle tactical floor grid
+      ctx.strokeStyle = 'rgba(148, 184, 198, 0.045)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= W; i += TILE) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, H);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(W, i);
+        ctx.stroke();
+      }
 
-      // Terrain (under tanks)
+      // Terrain (under tanks) with masonry bricks, riveted steel, rippling water, fortress crest
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const v = s.map[r][c];
           const x = c * TILE;
           const y = r * TILE;
           if (v === 1) {
-            ctx.fillStyle = '#b45309';
-            ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-            ctx.fillStyle = '#d97706';
-            ctx.fillRect(x + 2, y + 2, TILE / 2 - 3, TILE / 2 - 3);
-            ctx.fillRect(x + TILE / 2 + 1, y + TILE / 2 + 1, TILE / 2 - 3, TILE / 2 - 3);
-            ctx.strokeStyle = '#78350f';
-            ctx.strokeRect(x + 0.5, y + 0.5, TILE - 1, TILE - 1);
+            ctx.fillStyle = '#7c2d12';
+            ctx.fillRect(x, y, TILE, TILE);
+            const bw = TILE / 2 - 2;
+            const bh = TILE / 2 - 2;
+            ctx.fillStyle = '#c2571a';
+            ctx.fillRect(x + 1, y + 1, bw, bh);
+            ctx.fillRect(x + TILE / 2 + 1, y + 1, bw, bh);
+            ctx.fillRect(x + 1, y + TILE / 2 + 1, bw, bh);
+            ctx.fillRect(x + TILE / 2 + 1, y + TILE / 2 + 1, bw, bh);
+            ctx.fillStyle = 'rgba(255, 220, 170, 0.2)';
+            ctx.fillRect(x + 1, y + 1, bw, 2);
+            ctx.fillRect(x + TILE / 2 + 1, y + 1, bw, 2);
+            ctx.fillRect(x + 1, y + TILE / 2 + 1, bw, 2);
+            ctx.fillRect(x + TILE / 2 + 1, y + TILE / 2 + 1, bw, 2);
           } else if (v === 2) {
-            ctx.fillStyle = '#94a3b8';
+            const sg = ctx.createLinearGradient(x, y, x + TILE, y + TILE);
+            sg.addColorStop(0, '#cbd5e1');
+            sg.addColorStop(1, '#64748b');
+            ctx.fillStyle = sg;
             ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(x + 5, y + 5, TILE - 10, TILE - 10);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(x + 6, y + 6, TILE - 12, TILE - 12);
+            ctx.fillStyle = '#475569';
+            for (const [rx, ry] of [
+              [x + 4, y + 4],
+              [x + TILE - 4, y + 4],
+              [x + 4, y + TILE - 4],
+              [x + TILE - 4, y + TILE - 4],
+            ]) {
+              ctx.fillRect(rx - 1, ry - 1, 2, 2);
+            }
           } else if (v === 3) {
+            ctx.save();
+            ctx.shadowBlur = baseDamagedRef.current ? 0 : 14;
+            ctx.shadowColor = '#facc15';
             ctx.fillStyle = baseDamagedRef.current ? '#7f1d1d' : '#eab308';
             ctx.beginPath();
-            ctx.roundRect(x + 3, y + 3, TILE - 6, TILE - 6, 5);
+            ctx.roundRect(x + 2, y + 2, TILE - 4, TILE - 4, 6);
             ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
             ctx.fillStyle = '#192432';
-            ctx.font = '700 16px sans-serif';
+            ctx.font = '800 17px sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(baseDamagedRef.current ? '✕' : '★', x + TILE / 2, y + TILE / 2 + 1);
+            ctx.restore();
           } else if (v === 4) {
-            ctx.fillStyle = '#1d4ed8';
+            ctx.fillStyle = '#1e40af';
             ctx.fillRect(x, y, TILE, TILE);
-            const wave = Math.sin(time / 280 + c) * 3;
-            ctx.strokeStyle = '#60a5fa';
-            ctx.lineWidth = 1.5;
+            const wave = Math.sin(time / 260 + c + r * 0.5) * 3;
+            ctx.strokeStyle = '#93c5fd';
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
             ctx.moveTo(x + 4, y + 10 + wave);
             ctx.lineTo(x + TILE - 4, y + 10 + wave);
@@ -866,7 +906,7 @@ const GameTank = () => {
       <div className="flex w-full flex-col items-center justify-center">
         <div
           className="arcade-canvas-frame relative"
-          style={{ width: 'min(100%, 480px)' }}
+          style={{ width: 'min(100%, 76dvh, 720px)' }}
         >
           <canvas
             ref={canvasRef}

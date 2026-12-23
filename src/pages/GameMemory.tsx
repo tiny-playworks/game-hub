@@ -302,7 +302,10 @@ const GameMemory = () => {
               : undefined
         }
       />
-      <div className="memory-stage relative w-full max-w-xl rounded-2xl bg-zinc-50 p-3 text-zinc-900 dark:bg-[#0f172a] dark:text-zinc-100 sm:p-5">
+      <div
+        className="memory-stage relative w-full rounded-2xl p-4 sm:p-6"
+        data-cols={cols}
+      >
         {bonusToast && (
           <span
             key={bonusToast.id}

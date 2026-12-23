@@ -122,9 +122,49 @@
   position: relative;
   inset: auto;
   width: 100%;
-  min-height: 380px;
+  min-height: 460px;
+  border: 2px solid #c6a56499;
+  box-shadow:
+    0 6px 0 #0c1722,
+    0 24px 54px -22px #09141eb8;
+}
+
+.rubiks-notation-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.rubiks-notation-bar button {
+  min-width: 42px;
+  min-height: 36px;
+  padding: 0 10px;
   border: 1px solid var(--arcade-line);
-  box-shadow: 0 18px 36px -26px #172c3880;
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  background: var(--arcade-surface);
+  color: var(--arcade-ink);
+  font: 700 13px/1 ui-monospace, monospace;
+  cursor: pointer;
+  transition: transform 80ms ease, border-color 120ms ease;
+}
+
+.rubiks-notation-bar button:hover:not(:disabled) {
+  border-color: var(--arcade-gold);
+  transform: translateY(-1px);
+}
+
+.rubiks-notation-bar button:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+.rubiks-notation-bar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .rubiks-stage {

@@ -19,11 +19,11 @@
   }
 }
 
-/* Responsive aspect ratio preservation */
+/* Responsive aspect ratio preservation — generous desktop arcade stage */
 .responsive-canvas-wrapper {
   position: relative;
   width: 100%;
-  max-width: 480px;
+  max-width: min(100%, 76dvh, 720px);
   aspect-ratio: 1 / 1;
   margin: 0 auto;
 }

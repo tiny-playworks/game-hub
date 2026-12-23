@@ -1,6 +1,6 @@
 .game-stage .tic-stage {
   width: 100%;
-  max-width: 460px;
+  max-width: min(100%, 62dvh, 580px);
 }
 .tic-turn {
   display: flex;
@@ -9,6 +9,10 @@
   gap: 12px;
   min-height: 44px;
   margin-bottom: 14px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--arcade-line);
+  background: color-mix(in srgb, var(--arcade-surface) 80%, var(--arcade-paper));
 }
 .tic-turn > span {
   font:
@@ -16,16 +20,20 @@
     serif;
 }
 .tic-turn > p {
-  color: var(--arcade-muted);
-  font-size: 13px;
+  color: var(--arcade-ink);
+  font-size: 14px;
+  font-weight: 600;
 }
 .tic-board {
   position: relative;
-  padding: 12px;
-  border: 1px solid var(--arcade-line);
-  border-radius: 16px;
-  background: var(--arcade-surface);
-  box-shadow: 0 18px 36px -28px #172c3870;
+  padding: 18px;
+  border: 2px solid #c6a564aa;
+  border-radius: 22px;
+  background: linear-gradient(155deg, #213742 0%, #152630 100%);
+  box-shadow:
+    inset 0 0 0 4px rgba(213, 175, 90, 0.14),
+    0 6px 0 #0e1a22,
+    0 24px 48px -22px #10212d88;
 }
 .tic-cell {
   position: relative;
@@ -34,19 +42,38 @@
   justify-content: center;
   aspect-ratio: 1;
   padding: 12%;
-  border: 1px solid var(--arcade-line);
-  border-radius: 10px;
-  background: var(--arcade-paper);
+  border: 1px solid #d3c4a6;
+  border-radius: 14px;
+  background: linear-gradient(155deg, #fbf7ed 0%, #eee4d0 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -3px 0 rgba(125, 102, 68, 0.18),
+    0 4px 10px -4px rgba(0, 0, 0, 0.35);
   transition:
     background 160ms,
     transform 160ms,
     opacity 180ms,
-    border-color 180ms;
+    border-color 180ms,
+    box-shadow 160ms;
+}
+.dark .tic-cell {
+  border-color: #3f5861;
+  background: linear-gradient(155deg, #1d323c 0%, #15262f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.42),
+    0 4px 10px -4px rgba(0, 0, 0, 0.5);
 }
 .tic-cell:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--arcade-jade) 10%, var(--arcade-paper));
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  border-color: var(--arcade-gold);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 8px 16px -6px rgba(213, 175, 90, 0.35);
   cursor: pointer;
+}
+.tic-cell:active:not(:disabled) {
+  transform: translateY(0);
 }
 .tic-cell:focus-visible {
   outline: 3px solid var(--arcade-gold);
@@ -54,16 +81,20 @@
 }
 .tic-cell-win {
   border-color: var(--arcade-gold);
-  background: color-mix(in srgb, var(--arcade-gold) 16%, var(--arcade-paper));
+  background: linear-gradient(155deg, #fff5d6 0%, #f5dfb0 100%);
+  box-shadow: 0 0 22px rgba(213, 175, 90, 0.52);
+}
+.dark .tic-cell-win {
+  background: linear-gradient(155deg, #3c3a25 0%, #2b2919 100%);
 }
 .tic-cell-num {
   position: absolute;
-  top: 5px;
-  left: 7px;
-  font-size: 10px;
-  font-weight: 600;
+  top: 7px;
+  left: 9px;
+  font-size: 11px;
+  font-weight: 700;
   color: var(--arcade-muted);
-  opacity: 0.4;
+  opacity: 0.45;
   pointer-events: none;
 }
 .tic-x {
@@ -78,6 +109,7 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+  filter: drop-shadow(0 3px 4px rgba(20, 36, 46, 0.22));
 }
 .tic-stroke {
   fill: none;
@@ -103,6 +135,7 @@
 .tic-mark-ghost {
   opacity: 0;
   color: var(--arcade-muted);
+  filter: none;
   transition: opacity 140ms ease;
 }
 .tic-mark-ghost .tic-stroke {
@@ -110,34 +143,35 @@
   stroke-dasharray: none;
 }
 .tic-cell:hover:not(:disabled) .tic-mark-ghost {
-  opacity: 0.28;
+  opacity: 0.3;
 }
 
 .tic-fading {
-  opacity: 0.46;
+  opacity: 0.54;
   border-style: dashed;
+  border-width: 2px;
   border-color: var(--arcade-red);
 }
 .tic-fading-other {
-  opacity: 0.72;
+  opacity: 0.78;
   border-style: dotted;
 }
 .tic-fading-mark {
   position: absolute;
-  bottom: 4px;
-  right: 7px;
+  bottom: 6px;
+  right: 8px;
   font-size: 11px;
   font-weight: 700;
   color: var(--arcade-muted);
 }
 .tic-fading-mark-urgent {
   color: var(--arcade-red);
-  padding: 1px 5px;
+  padding: 2px 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--arcade-red) 14%, transparent);
+  background: color-mix(in srgb, var(--arcade-red) 15%, transparent);
 }
 .tic-rules {
-  margin: 20px auto 0;
+  margin: 18px auto 0;
   color: var(--arcade-muted);
   font-size: 13px;
   text-align: center;
@@ -169,6 +203,7 @@
 }
 .animate-laser {
   stroke-dasharray: 320;
+  filter: drop-shadow(0 0 8px rgba(213, 175, 90, 0.65));
   animation: laser-strike 0.42s ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
