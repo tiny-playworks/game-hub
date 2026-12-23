@@ -351,21 +351,40 @@ export const GameShell = ({
               ))}
             </select>
           </label>
-          <label className="flex items-center justify-between gap-3 text-sm">
-            <span>{t('arcade.sound')}</span>
+          <div className="flex flex-col gap-2">
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span>{t('arcade.sound')}</span>
+              <input
+                type="checkbox"
+                checked={profile.audioVolumes.sfx > 0}
+                onChange={(event) =>
+                  updatePlayerProfile({
+                    audioVolumes: {
+                      ...profile.audioVolumes,
+                      sfx: event.target.checked ? 0.8 : 0,
+                    },
+                  })
+                }
+              />
+            </label>
             <input
-              type="checkbox"
-              checked={profile.audioVolumes.sfx > 0}
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              aria-label={t('arcade.sound')}
+              value={profile.audioVolumes.sfx}
               onChange={(event) =>
                 updatePlayerProfile({
                   audioVolumes: {
                     ...profile.audioVolumes,
-                    sfx: event.target.checked ? 0.8 : 0,
+                    sfx: Number(event.target.value),
                   },
                 })
               }
+              className="w-full accent-primary"
             />
-          </label>
+          </div>
           {arcade && (
             <div>
               <p className="mb-3 text-sm font-semibold">

@@ -33,18 +33,18 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 1;
+  padding: 12%;
   border: 1px solid var(--arcade-line);
   border-radius: 10px;
   background: var(--arcade-paper);
-  font:
-    650 clamp(40px, 8vw, 68px)/1 Georgia,
-    serif;
   transition:
     background 160ms,
-    transform 160ms;
+    transform 160ms,
+    opacity 180ms,
+    border-color 180ms;
 }
 .tic-cell:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--arcade-jade) 12%, var(--arcade-paper));
+  background: color-mix(in srgb, var(--arcade-jade) 10%, var(--arcade-paper));
   transform: translateY(-2px);
   cursor: pointer;
 }
@@ -52,22 +52,89 @@
   outline: 3px solid var(--arcade-gold);
   outline-offset: 2px;
 }
+.tic-cell-win {
+  border-color: var(--arcade-gold);
+  background: color-mix(in srgb, var(--arcade-gold) 16%, var(--arcade-paper));
+}
+.tic-cell-num {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--arcade-muted);
+  opacity: 0.4;
+  pointer-events: none;
+}
 .tic-x {
   color: var(--arcade-jade);
 }
 .tic-o {
   color: var(--arcade-red);
 }
+
+/* Crisp SVG animated strokes */
+.tic-mark {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tic-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.tic-stroke-1 {
+  stroke-dasharray: 76;
+  stroke-dashoffset: 0;
+  animation: tic-draw 180ms ease-out both;
+}
+.tic-stroke-2 {
+  stroke-dasharray: 76;
+  stroke-dashoffset: 0;
+  animation: tic-draw 180ms ease-out 75ms both;
+}
+.tic-stroke-o {
+  stroke-dasharray: 180;
+  stroke-dashoffset: 0;
+  animation: tic-draw-o 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tic-mark-ghost {
+  opacity: 0;
+  color: var(--arcade-muted);
+  transition: opacity 140ms ease;
+}
+.tic-mark-ghost .tic-stroke {
+  animation: none;
+  stroke-dasharray: none;
+}
+.tic-cell:hover:not(:disabled) .tic-mark-ghost {
+  opacity: 0.28;
+}
+
 .tic-fading {
-  opacity: 0.45;
+  opacity: 0.46;
   border-style: dashed;
+  border-color: var(--arcade-red);
+}
+.tic-fading-other {
+  opacity: 0.72;
+  border-style: dotted;
 }
 .tic-fading-mark {
   position: absolute;
-  bottom: 5px;
-  right: 12px;
-  font-size: 22px;
+  bottom: 4px;
+  right: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--arcade-muted);
+}
+.tic-fading-mark-urgent {
   color: var(--arcade-red);
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--arcade-red) 14%, transparent);
 }
 .tic-rules {
   margin: 20px auto 0;
@@ -76,23 +143,43 @@
   text-align: center;
   line-height: 1.8;
 }
+@keyframes tic-draw {
+  from {
+    stroke-dashoffset: 76;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes tic-draw-o {
+  from {
+    stroke-dashoffset: 180;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 @keyframes laser-strike {
   from {
-    stroke-dashoffset: 300;
+    stroke-dashoffset: 320;
   }
   to {
     stroke-dashoffset: 0;
   }
 }
 .animate-laser {
-  stroke-dasharray: 300;
-  animation: laser-strike 0.4s ease-out both;
+  stroke-dasharray: 320;
+  animation: laser-strike 0.42s ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .animate-laser {
+  .animate-laser,
+  .tic-stroke-1,
+  .tic-stroke-2,
+  .tic-stroke-o {
     animation: none;
   }
-  .tic-cell {
+  .tic-cell,
+  .tic-mark-ghost {
     transition: none;
   }
 }

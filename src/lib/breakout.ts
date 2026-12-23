@@ -13,12 +13,12 @@ export const BREAKOUT = {
 } as const;
 
 const DEFAULT_COLORS = [
-  '#ef4444',
-  '#f97316',
-  '#eab308',
-  '#22c55e',
-  '#3b82f6',
-  '#8b5cf6',
+  '#cb6553',
+  '#d28b56',
+  '#d2ae62',
+  '#7e9e74',
+  '#568b8b',
+  '#6b829d',
 ];
 
 export interface BreakoutBrick {
@@ -28,6 +28,9 @@ export interface BreakoutBrick {
   h: number;
   alive: boolean;
   color: string;
+  hp?: number;
+  maxHp?: number;
+  unbreakable?: boolean;
 }
 
 export interface BreakoutState {
@@ -48,6 +51,79 @@ export type BreakoutEvent =
   | { type: 'life_lost'; lives: number }
   | { type: 'lose' }
   | { type: 'win' };
+
+export const BREAKOUT_LEVELS: number[][][] = [
+  // 1: Classic warm gradient wall
+  [
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  ],
+  // 2: Reinforced arch (2 = 2-hit brick)
+  [
+    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    [1, 1, 0, 1, 1, 1, 1, 0, 1, 1],
+    [1, 2, 1, 1, 2, 2, 1, 1, 2, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [0, 1, 1, 0, 1, 1, 0, 1, 1, 0],
+  ],
+  // 3: Diamond shield with steel bumpers (9 = unbreakable)
+  [
+    [0, 0, 0, 2, 2, 2, 2, 0, 0, 0],
+    [0, 0, 2, 1, 1, 1, 1, 2, 0, 0],
+    [0, 1, 1, 2, 1, 1, 2, 1, 1, 0],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [9, 0, 0, 1, 1, 1, 1, 0, 0, 9],
+  ],
+  // 4: Twin towers
+  [
+    [2, 2, 2, 0, 0, 0, 0, 2, 2, 2],
+    [2, 1, 2, 0, 1, 1, 0, 2, 1, 2],
+    [1, 1, 1, 0, 2, 2, 0, 1, 1, 1],
+    [1, 9, 1, 1, 1, 1, 1, 1, 9, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  ],
+  // 5: Citadel
+  [
+    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    [2, 9, 1, 2, 1, 1, 2, 1, 9, 2],
+    [1, 1, 2, 1, 2, 2, 1, 2, 1, 1],
+    [1, 2, 1, 1, 1, 1, 1, 1, 2, 1],
+    [1, 1, 1, 9, 0, 0, 9, 1, 1, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  ],
+];
+
+export function createLevelBricks(
+  levelIndex: number,
+  colors: string[] = DEFAULT_COLORS,
+): BreakoutBrick[] {
+  const layout = BREAKOUT_LEVELS[levelIndex % BREAKOUT_LEVELS.length];
+  const { brickGap, brickW, brickH } = BREAKOUT;
+  const bricks: BreakoutBrick[] = [];
+  for (let row = 0; row < layout.length; row++) {
+    for (let col = 0; col < layout[row].length; col++) {
+      const code = layout[row][col];
+      if (code === 0) continue;
+      const unbreakable = code === 9;
+      const hp = unbreakable ? 99 : code;
+      bricks.push({
+        x: brickGap + col * (brickW + brickGap),
+        y: 62 + row * (brickH + brickGap),
+        w: brickW,
+        h: brickH,
+        alive: true,
+        color: unbreakable ? '#64748b' : colors[row % colors.length],
+        hp,
+        maxHp: hp,
+        unbreakable,
+      });
+    }
+  }
+  return bricks;
+}
 
 export function createBricks(
   colors: string[] = DEFAULT_COLORS,
@@ -93,11 +169,6 @@ export function clampPaddleX(
   return Math.max(0, Math.min(canvasW - paddleW, x));
 }
 
-/**
- * Circle vs AABB overlap response.
- * Compares penetration depths: smaller horizontal penetration → flip vx; else flip vy.
- * Returns null if no overlap.
- */
 export function resolveCircleRectBounce(
   ballX: number,
   ballY: number,
@@ -115,7 +186,6 @@ export function resolveCircleRectBounce(
   const dy = ballY - closestY;
   if (dx * dx + dy * dy > r * r) return null;
 
-  // Overlap depths along each axis (how far circle AABB penetrates rect AABB)
   const overlapLeft = ballX + r - rectX;
   const overlapRight = rectX + rectW - (ballX - r);
   const overlapTop = ballY + r - rectY;
@@ -131,19 +201,10 @@ export function resolveCircleRectBounce(
 
   if (overlapX < overlapY) {
     nextVx = -ballVx;
-    // Push out along the side with smaller penetration
-    if (overlapLeft < overlapRight) {
-      nextX = rectX - r;
-    } else {
-      nextX = rectX + rectW + r;
-    }
+    nextX = overlapLeft < overlapRight ? rectX - r : rectX + rectW + r;
   } else {
     nextVy = -ballVy;
-    if (overlapTop < overlapBottom) {
-      nextY = rectY - r;
-    } else {
-      nextY = rectY + rectH + r;
-    }
+    nextY = overlapTop < overlapBottom ? rectY - r : rectY + rectH + r;
   }
 
   return { ballX: nextX, ballY: nextY, ballVx: nextVx, ballVy: nextVy };
@@ -166,7 +227,7 @@ export function bounceOffPaddle(
   };
 }
 
-function overlapsPaddle(
+export function overlapsPaddle(
   ballX: number,
   ballY: number,
   paddleX: number,
@@ -177,8 +238,8 @@ function overlapsPaddle(
   return (
     ballY + ballR >= paddleY &&
     ballY - ballR <= paddleBottom &&
-    ballX >= paddleX &&
-    ballX <= paddleX + paddleW
+    ballX + ballR >= paddleX &&
+    ballX - ballR <= paddleX + paddleW
   );
 }
 
@@ -201,7 +262,6 @@ export function stepBreakout(
   let status = state.status;
   const paddleX = state.paddleX;
 
-  // Walls
   if (ballX - ballR <= 0) {
     ballVx = Math.abs(ballVx);
     ballX = ballR;
@@ -214,7 +274,6 @@ export function stepBreakout(
     ballY = ballR;
   }
 
-  // Paddle
   if (ballVy > 0 && overlapsPaddle(ballX, ballY, paddleX, paddleW)) {
     const bounced = bounceOffPaddle(
       ballX,
@@ -228,7 +287,6 @@ export function stepBreakout(
     ballVy = bounced.ballVy;
   }
 
-  // Bricks — at most one per step
   for (let i = 0; i < bricks.length; i++) {
     const brick = bricks[i];
     if (!brick.alive) continue;
@@ -244,17 +302,21 @@ export function stepBreakout(
       brick.h,
     );
     if (!resolved) continue;
-    bricks = bricks.map((b, idx) => (idx === i ? { ...b, alive: false } : b));
-    score += 10;
+    if (!brick.unbreakable) {
+      const nextHp = (brick.hp ?? 1) - 1;
+      bricks = bricks.map((b, idx) =>
+        idx === i ? { ...b, hp: nextHp, alive: nextHp > 0 } : b,
+      );
+      score += 10;
+      events.push({ type: 'brick_hit', scoreDelta: 10 });
+    }
     ballX = resolved.ballX;
     ballY = resolved.ballY;
     ballVx = resolved.ballVx;
     ballVy = resolved.ballVy;
-    events.push({ type: 'brick_hit', scoreDelta: 10 });
     break;
   }
 
-  // Fall below canvas
   if (ballY - ballR > canvasH) {
     lives -= 1;
     launched = false;
@@ -272,8 +334,11 @@ export function stepBreakout(
     }
   }
 
-  // Win: no alive bricks remaining
-  if (status !== 'lose' && status !== 'idle' && bricks.every((b) => !b.alive)) {
+  if (
+    status !== 'lose' &&
+    status !== 'idle' &&
+    bricks.every((b) => !b.alive || b.unbreakable)
+  ) {
     status = 'win';
     events.push({ type: 'win' });
   }

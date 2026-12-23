@@ -21,6 +21,8 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { playArcadeSfx } from '@/lib/arcadeAudio';
+import { isMotionReduced } from '@/lib/juice';
 import { createCubieCoordinates, getCubieFaceColors } from './cubeModel';
 import {
   belongsToLayer,
@@ -52,6 +54,9 @@ interface ActiveDrag {
   origin: Vector3;
   pointerId: number;
   start: Vector2;
+  lastMovePos: Vector2;
+  lastMoveAt: number;
+  velocityPxPerMs: number;
   axis?: CubeAxis;
   layerCoordinate?: number;
   pivot?: Object3D;
@@ -65,12 +70,54 @@ interface CubeMove {
   angle: number;
 }
 
+const NOTATION_MAP: Record<string, { axis: CubeAxis; layer: number; dir: number }> = {
+  R: { axis: 'x', layer: 1, dir: -1 },
+  L: { axis: 'x', layer: -1, dir: 1 },
+  U: { axis: 'y', layer: 1, dir: -1 },
+  D: { axis: 'y', layer: -1, dir: 1 },
+  F: { axis: 'z', layer: 1, dir: -1 },
+  B: { axis: 'z', layer: -1, dir: 1 },
+};
+
+const BOX_FACE_NORMALS: Vector3[] = [
+  new Vector3(1, 0, 0),
+  new Vector3(-1, 0, 0),
+  new Vector3(0, 1, 0),
+  new Vector3(0, -1, 0),
+  new Vector3(0, 0, 1),
+  new Vector3(0, 0, -1),
+];
+
+export type RubiksStatusCode =
+  | 'init'
+  | 'webglError'
+  | 'ready'
+  | 'scrambling'
+  | 'scrambled'
+  | 'turning'
+  | 'aligning'
+  | 'solved';
+
 interface EngineOptions {
   onBusyChange?: (busy: boolean) => void;
   onStatusChange?: (status: string) => void;
+  onStatusCodeChange?: (code: RubiksStatusCode) => void;
   onMoveCountChange?: (count: number) => void;
+  onFirstMove?: () => void;
+  onScrambleNotation?: (notation: string) => void;
   onSolvedChange?: (solved: boolean) => void;
 }
+
+const STATUS_ZH: Record<RubiksStatusCode, string> = {
+  init: '正在初始化',
+  webglError: '设备不支持 WebGL，无法渲染 3D 场景',
+  ready: '可操作',
+  scrambling: '正在打乱',
+  scrambled: '打乱完成',
+  turning: '转动中',
+  aligning: '自动对齐',
+  solved: '已复原',
+};
 
 export class RubiksCubeEngine {
   private readonly scene = new Scene();
@@ -111,8 +158,9 @@ export class RubiksCubeEngine {
   private scrambleLength = SCRAMBLE_MOVES;
   private operationToken = 0;
   private moveHistory: CubeMove[] = [];
-  /** 打乱进行中时不计入玩家步数 */
   private scrambling = false;
+  private dirty = true;
+  private hasMovedSinceScramble = false;
 
   constructor(
     private readonly host: HTMLElement,
@@ -130,16 +178,66 @@ export class RubiksCubeEngine {
     this.animationFrame = requestAnimationFrame(this.render);
   }
 
+  private emitStatus(code: RubiksStatusCode): void {
+    this.options.onStatusCodeChange?.(code);
+    this.options.onStatusChange?.(STATUS_ZH[code]);
+  }
+
   scramble = (moves = SCRAMBLE_MOVES): void => {
     if (this.busy || this.paused) return;
     this.scrambleLength = Math.max(1, Math.min(100, Math.floor(moves)));
 
+    // Build clean WCA-style scramble sequence avoiding consecutive same-face repeats
+    const faces = Object.keys(NOTATION_MAP);
+    const suffixes = ['', "'", '2'];
+    const seq: string[] = [];
+    let prevFace = '';
+    for (let i = 0; i < this.scrambleLength; i++) {
+      const choices = faces.filter((f) => f !== prevFace);
+      const face = choices[Math.floor(Math.random() * choices.length)];
+      prevFace = face;
+      seq.push(face + suffixes[Math.floor(Math.random() * suffixes.length)]);
+    }
+
     const token = ++this.operationToken;
     this.scrambling = true;
+    this.hasMovedSinceScramble = false;
     this.clearHistory();
     this.setBusy(true);
-    this.options.onStatusChange?.('正在打乱');
-    this.runScrambleMove(0, undefined, token);
+    this.emitStatus('scrambling');
+    this.options.onScrambleNotation?.(seq.join(' '));
+    this.dirty = true;
+    this.runScrambleSequence(seq, 0, token);
+  };
+
+  /** Apply a WCA notation move such as "R", "U'", "F2". */
+  applyNotationMove = (notation: string): void => {
+    if (this.busy || this.paused || this.scrambling) return;
+    const base = notation[0]?.toUpperCase();
+    const spec = base ? NOTATION_MAP[base] : undefined;
+    if (!spec) return;
+    const suffix = notation.slice(1);
+    const turns = suffix === '2' ? 2 : 1;
+    const dir = suffix === "'" ? -spec.dir : spec.dir;
+    const angle = dir * turns * HALF_PI;
+    const layerCoordinate = spec.layer * CUBIE_STEP;
+
+    this.notifyFirstMove();
+    this.setBusy(true);
+    this.emitStatus('turning');
+    playArcadeSfx('turn', { pitch: turns === 2 ? 2 : 0 });
+    const selected = this.selectLayer(spec.axis, layerCoordinate);
+    const pivot = this.attachLayerToPivot(selected);
+    this.activePivot = pivot;
+    this.dirty = true;
+    const duration = isMotionReduced() ? 20 : turns === 2 ? 210 : 145;
+    this.animatePivot(pivot, selected, spec.axis, 0, angle, duration, () => {
+      this.moveHistory.push({ axis: spec.axis, layerCoordinate, angle });
+      this.options.onMoveCountChange?.(this.moveHistory.length);
+      this.controls.enabled = true;
+      this.setBusy(false);
+      this.afterLayerSettled(true);
+    });
   };
 
   reset = (): void => {
@@ -150,28 +248,40 @@ export class RubiksCubeEngine {
     this.buildCubies();
     this.controls.reset();
     this.scrambling = false;
+    this.hasMovedSinceScramble = false;
     this.clearHistory();
     this.setBusy(false);
-    this.options.onStatusChange?.('已复原');
+    this.options.onScrambleNotation?.('');
+    this.dirty = true;
+    this.emitStatus('solved');
     this.options.onSolvedChange?.(true);
   };
 
-  /** 撤销玩家最近一步（打乱过程不入历史） */
   undo = (): void => {
     if (this.paused || this.busy || this.scrambling) return;
     const last = this.moveHistory.pop();
     if (!last) return;
     this.options.onMoveCountChange?.(this.moveHistory.length);
     this.setBusy(true);
-    this.options.onStatusChange?.('自动对齐');
+    this.emitStatus('aligning');
+    playArcadeSfx('turn', { pitch: -1, intensity: 0.7 });
     const selected = this.selectLayer(last.axis, last.layerCoordinate);
     const pivot = this.attachLayerToPivot(selected);
     this.activePivot = pivot;
-    this.animatePivot(pivot, selected, last.axis, 0, -last.angle, 160, () => {
-      this.controls.enabled = true;
-      this.setBusy(false);
-      this.afterLayerSettled(false);
-    });
+    this.dirty = true;
+    this.animatePivot(
+      pivot,
+      selected,
+      last.axis,
+      0,
+      -last.angle,
+      isMotionReduced() ? 20 : 150,
+      () => {
+        this.controls.enabled = true;
+        this.setBusy(false);
+        this.afterLayerSettled(false);
+      },
+    );
   };
 
   setPaused = (paused: boolean): void => {
@@ -181,7 +291,9 @@ export class RubiksCubeEngine {
       if (paused) tween.pause();
       else tween.resume();
     }
+    this.dirty = true;
   };
+
   getSnapshot = () => ({
     busy: this.busy,
     scrambling: this.scrambling,
@@ -191,6 +303,7 @@ export class RubiksCubeEngine {
       rotation: cubie.quaternion.toArray(),
     })),
   });
+
   getMoveCount = (): number => this.moveHistory.length;
 
   dispose(): void {
@@ -209,14 +322,21 @@ export class RubiksCubeEngine {
     this.renderer.domElement.remove();
   }
 
+  private notifyFirstMove(): void {
+    if (!this.hasMovedSinceScramble && !this.scrambling) {
+      this.hasMovedSinceScramble = true;
+      this.options.onFirstMove?.();
+    }
+  }
+
   private configureRenderer(): void {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.domElement.className = 'rubiks-canvas';
-    this.renderer.domElement.setAttribute('aria-label', '可交互的三阶 3D 魔方');
+    this.renderer.domElement.setAttribute('aria-label', 'Interactive 3D Rubik\'s Cube');
     this.renderer.domElement.setAttribute('role', 'img');
     this.renderer.domElement.style.touchAction = 'none';
     this.host.appendChild(this.renderer.domElement);
@@ -240,7 +360,7 @@ export class RubiksCubeEngine {
     );
     keyLight.position.set(...RUBIKS_LIGHTING.key.position);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.left = -5;
     keyLight.shadow.camera.right = 5;
     keyLight.shadow.camera.top = 5;
@@ -266,29 +386,33 @@ export class RubiksCubeEngine {
 
   private configureControls(): void {
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.07;
+    this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
     this.controls.minDistance = 6;
     this.controls.maxDistance = 12;
-    this.controls.minPolarAngle = 0.25;
-    this.controls.maxPolarAngle = Math.PI - 0.25;
+    this.controls.minPolarAngle = 0.2;
+    this.controls.maxPolarAngle = Math.PI - 0.2;
     this.controls.target.set(0, 0, 0);
 
-    // 左键由魔方层拖拽独占；右键只负责 OrbitControls 视角旋转。
-    this.controls.mouseButtons.LEFT = MOUSE.PAN;
+    // Dragging directly on the cube turns a layer; dragging on the background orbits!
+    this.controls.mouseButtons.LEFT = MOUSE.ROTATE;
     this.controls.mouseButtons.MIDDLE = MOUSE.DOLLY;
     this.controls.mouseButtons.RIGHT = MOUSE.ROTATE;
-    this.controls.touches.ONE = TOUCH.PAN;
+    this.controls.touches.ONE = TOUCH.ROTATE;
     this.controls.touches.TWO = TOUCH.DOLLY_ROTATE;
+    this.controls.addEventListener('change', () => {
+      this.dirty = true;
+    });
     this.controls.update();
     this.controls.saveState();
   }
 
   private buildCubies(): void {
     for (const coordinate of createCubieCoordinates()) {
-      const faceMaterials = getCubieFaceColors(coordinate).map((color) => {
+      const colors = getCubieFaceColors(coordinate);
+      const faceMaterials = colors.map((color) => {
         const material = this.materials.get(color);
-        if (!material) throw new Error(`缺少魔方材质: ${color}`);
+        if (!material) throw new Error(`Missing rubiks material: ${color}`);
         return material;
       });
       const cubie = new Mesh(this.geometry, faceMaterials);
@@ -300,8 +424,7 @@ export class RubiksCubeEngine {
       cubie.castShadow = true;
       cubie.receiveShadow = true;
       cubie.userData.isCubie = true;
-      cubie.userData.homePosition = cubie.position.clone();
-      cubie.userData.homeQuaternion = cubie.quaternion.clone();
+      cubie.userData.faceColors = colors;
       this.cubies.push(cubie);
       this.scene.add(cubie);
     }
@@ -348,6 +471,7 @@ export class RubiksCubeEngine {
     );
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     const hit = this.raycaster.intersectObjects(this.cubies, false)[0];
+    // Background drag falls straight through to OrbitControls!
     if (!hit?.face || !(hit.object instanceof Mesh)) return;
 
     const normal = hit.face.normal
@@ -355,6 +479,7 @@ export class RubiksCubeEngine {
       .transformDirection(hit.object.matrixWorld)
       .normalize();
 
+    const now = performance.now();
     this.activeDrag = {
       angle: 0,
       cubie: hit.object as Cubie,
@@ -362,6 +487,9 @@ export class RubiksCubeEngine {
       origin: hit.point.clone(),
       pointerId: event.pointerId,
       start: new Vector2(event.clientX, event.clientY),
+      lastMovePos: new Vector2(event.clientX, event.clientY),
+      lastMoveAt: now,
+      velocityPxPerMs: 0,
     };
     this.controls.enabled = false;
     this.renderer.domElement.setPointerCapture(event.pointerId);
@@ -372,6 +500,7 @@ export class RubiksCubeEngine {
     const drag = this.activeDrag;
     if (!drag || event.pointerId !== drag.pointerId) return;
 
+    const now = performance.now();
     const pointerDelta = new Vector2(
       event.clientX - drag.start.x,
       event.clientY - drag.start.y,
@@ -402,10 +531,20 @@ export class RubiksCubeEngine {
       drag.selected = selected;
       drag.pivot = pivot;
       this.activePivot = pivot;
-      this.options.onStatusChange?.('转动中');
+      this.emitStatus('turning');
     }
 
     if (!drag.axis || !drag.pivot || !drag.screenDirection) return;
+
+    const stepDelta = new Vector2(
+      event.clientX - drag.lastMovePos.x,
+      event.clientY - drag.lastMovePos.y,
+    );
+    const dtMs = Math.max(1, now - drag.lastMoveAt);
+    drag.velocityPxPerMs =
+      stepDelta.dot(drag.screenDirection) / dtMs;
+    drag.lastMovePos.set(event.clientX, event.clientY);
+    drag.lastMoveAt = now;
 
     const quarterTurnPixels = MathUtils.clamp(
       Math.min(
@@ -421,6 +560,7 @@ export class RubiksCubeEngine {
       Math.PI * 2,
     );
     drag.pivot.rotation[drag.axis] = drag.angle;
+    this.dirty = true;
     event.preventDefault();
   };
 
@@ -440,19 +580,33 @@ export class RubiksCubeEngine {
     }
 
     const { axis, pivot, selected, layerCoordinate } = drag;
-    const targetAngle = snapAngle(drag.angle);
+    let targetAngle = snapAngle(drag.angle);
+    // Flick velocity boost: a brisk swipe snaps forward even below 45°!
+    if (
+      Math.abs(targetAngle) < 1e-6 &&
+      Math.abs(drag.velocityPxPerMs) > 0.32 &&
+      Math.abs(drag.angle) > 0.14
+    ) {
+      targetAngle = Math.sign(drag.velocityPxPerMs) * HALF_PI;
+    }
+
     this.activeDrag = null;
     this.releasePointer(event.pointerId);
     this.setBusy(true);
-    this.options.onStatusChange?.('自动对齐');
+    this.emitStatus('aligning');
+    if (Math.abs(targetAngle) > 1e-6) {
+      playArcadeSfx('turn', { pitch: targetAngle > 0 ? 1 : -1 });
+      this.notifyFirstMove();
+    }
 
+    this.dirty = true;
     this.animatePivot(
       pivot,
       selected,
       axis,
       drag.angle,
       targetAngle,
-      190,
+      isMotionReduced() ? 20 : 165,
       () => {
         this.controls.enabled = true;
         this.setBusy(false);
@@ -467,8 +621,6 @@ export class RubiksCubeEngine {
 
   private selectLayer(axis: CubeAxis, layerCoordinate: number): Cubie[] {
     this.scene.updateMatrixWorld(true);
-
-    // 不保存层索引：每次都从 Cubie 当前世界坐标动态筛选目标层。
     return this.cubies.filter((cubie) =>
       belongsToLayer(
         cubie.getWorldPosition(new Vector3()),
@@ -483,12 +635,7 @@ export class RubiksCubeEngine {
     const pivot = new Object3D();
     this.scene.add(pivot);
     pivot.updateMatrixWorld(true);
-
-    // attach 会自动保留 Cubie 的世界矩阵，避免手工组合位置和四元数。
-    for (const cubie of selected) {
-      pivot.attach(cubie);
-    }
-
+    for (const cubie of selected) pivot.attach(cubie);
     return pivot;
   }
 
@@ -509,9 +656,11 @@ export class RubiksCubeEngine {
       .easing(Easing.Cubic.Out)
       .onUpdate(() => {
         pivot.rotation[axis] = state.angle;
+        this.dirty = true;
       })
       .onComplete(() => {
         this.detachLayerFromPivot(pivot, selected);
+        this.dirty = true;
         onComplete();
       })
       .start();
@@ -519,9 +668,7 @@ export class RubiksCubeEngine {
 
   private detachLayerFromPivot(pivot: Object3D, selected: Cubie[]): void {
     pivot.updateMatrixWorld(true);
-    for (const cubie of selected) {
-      this.scene.attach(cubie);
-    }
+    for (const cubie of selected) this.scene.attach(cubie);
     pivot.removeFromParent();
     if (this.activePivot === pivot) this.activePivot = null;
 
@@ -540,39 +687,43 @@ export class RubiksCubeEngine {
     }
   }
 
-  private runScrambleMove(
+  private runScrambleSequence(
+    seq: string[],
     index: number,
-    previousAxis: CubeAxis | undefined,
     token: number,
   ): void {
     if (token !== this.operationToken) return;
-    if (index >= this.scrambleLength) {
+    if (index >= seq.length) {
       this.scrambling = false;
       this.setBusy(false);
-      this.options.onStatusChange?.('打乱完成');
+      this.emitStatus('scrambled');
       this.options.onSolvedChange?.(false);
       return;
     }
 
-    const axes: CubeAxis[] = ['x', 'y', 'z'];
-    const availableAxes = axes.filter((axis) => axis !== previousAxis);
-    const axis =
-      availableAxes[Math.floor(Math.random() * availableAxes.length)];
-    const sampleCubie =
-      this.cubies[Math.floor(Math.random() * this.cubies.length)];
-    if (!axis || !sampleCubie) return;
-
-    const layerCoordinate = snapCoordinate(
-      sampleCubie.getWorldPosition(new Vector3())[axis],
-      CUBIE_STEP,
-    );
-    const selected = this.selectLayer(axis, layerCoordinate);
+    const move = seq[index];
+    const spec = NOTATION_MAP[move[0]];
+    if (!spec) {
+      this.runScrambleSequence(seq, index + 1, token);
+      return;
+    }
+    const suffix = move.slice(1);
+    const dir = suffix === "'" ? -spec.dir : spec.dir;
+    const turns = suffix === '2' ? 2 : 1;
+    const layerCoordinate = spec.layer * CUBIE_STEP;
+    const selected = this.selectLayer(spec.axis, layerCoordinate);
     const pivot = this.attachLayerToPivot(selected);
     this.activePivot = pivot;
-    const direction = Math.random() < 0.5 ? -1 : 1;
+    const dur = isMotionReduced() ? 15 : turns === 2 ? 120 : 82;
 
-    this.animatePivot(pivot, selected, axis, 0, direction * HALF_PI, 92, () =>
-      this.runScrambleMove(index + 1, axis, token),
+    this.animatePivot(
+      pivot,
+      selected,
+      spec.axis,
+      0,
+      dir * turns * HALF_PI,
+      dur,
+      () => this.runScrambleSequence(seq, index + 1, token),
     );
   }
 
@@ -581,33 +732,62 @@ export class RubiksCubeEngine {
     this.options.onMoveCountChange?.(0);
   }
 
+  /**
+   * True sticker-based solve detection: checks that every outer face of the cube
+   * has a single uniform sticker color along its world normal — regardless of
+   * rotated center pieces or whole-cube orientation!
+   */
   private isSolved(): boolean {
-    return this.cubies.every((cubie) => {
-      const homePos = cubie.userData.homePosition as Vector3 | undefined;
-      const homeQuat = cubie.userData.homeQuaternion as
-        { x: number; y: number; z: number; w: number } | undefined;
-      if (!homePos || !homeQuat) return false;
-      if (cubie.position.distanceTo(homePos) > 0.04) return false;
-      const dot =
-        cubie.quaternion.x * homeQuat.x +
-        cubie.quaternion.y * homeQuat.y +
-        cubie.quaternion.z * homeQuat.z +
-        cubie.quaternion.w * homeQuat.w;
-      return 1 - Math.abs(dot) < 0.02;
-    });
+    const faceColors = new Map<string, Set<string>>();
+    const tmpNormal = new Vector3();
+    for (const cubie of this.cubies) {
+      const colors = cubie.userData.faceColors as string[] | undefined;
+      if (!colors) return false;
+      for (let i = 0; i < 6; i++) {
+        const col = colors[i];
+        if (!col || col === 'internal' || col === 'black' || col === 'core') {
+          continue;
+        }
+        tmpNormal.copy(BOX_FACE_NORMALS[i]).applyQuaternion(cubie.quaternion);
+        const ax = Math.abs(tmpNormal.x);
+        const ay = Math.abs(tmpNormal.y);
+        const az = Math.abs(tmpNormal.z);
+        const key =
+          ax >= ay && ax >= az
+            ? tmpNormal.x > 0
+              ? '+X'
+              : '-X'
+            : ay >= ax && ay >= az
+              ? tmpNormal.y > 0
+                ? '+Y'
+                : '-Y'
+              : tmpNormal.z > 0
+                ? '+Z'
+                : '-Z';
+        let set = faceColors.get(key);
+        if (!set) {
+          set = new Set();
+          faceColors.set(key, set);
+        }
+        set.add(col);
+      }
+    }
+    if (faceColors.size !== 6) return false;
+    for (const set of faceColors.values()) {
+      if (set.size !== 1) return false;
+    }
+    return true;
   }
 
-  /** 层转完后检查是否复原；playerMove 时若已复原则提示 */
-  private afterLayerSettled(playerMove: boolean): void {
+  private afterLayerSettled(_playerMove: boolean): void {
     if (this.scrambling) return;
     if (this.isSolved()) {
       this.clearHistory();
-      this.options.onStatusChange?.('已复原');
+      this.emitStatus('solved');
       this.options.onSolvedChange?.(true);
       return;
     }
-    if (playerMove) this.options.onStatusChange?.('可操作');
-    else this.options.onStatusChange?.('可操作');
+    this.emitStatus('ready');
     this.options.onSolvedChange?.(false);
   }
 
@@ -638,14 +818,24 @@ export class RubiksCubeEngine {
     this.camera.zoom = getResponsiveCameraZoom(this.camera.aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    this.dirty = true;
   };
 
   private readonly render = (time: number): void => {
     this.animationFrame = requestAnimationFrame(this.render);
+    let needsDraw = this.dirty;
     if (!this.paused) {
-      this.tweens.update(time);
-      this.controls.update();
+      if (this.tweens.getAll().length > 0) {
+        this.tweens.update(time);
+        needsDraw = true;
+      }
+      if (this.controls.update()) {
+        needsDraw = true;
+      }
     }
-    this.renderer.render(this.scene, this.camera);
+    if (needsDraw) {
+      this.dirty = false;
+      this.renderer.render(this.scene, this.camera);
+    }
   };
 }

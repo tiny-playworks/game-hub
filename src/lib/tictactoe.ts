@@ -115,8 +115,33 @@ export function chooseTicTacToeMove(
   const blockMove = findWinningIndex(opponentOf(aiPlayer));
   if (blockMove !== null) return blockMove;
 
-  const pick = Math.floor(rng() * emptyCells.length);
-  return emptyCells[Math.min(pick, emptyCells.length - 1)];
+  // Prefer moves that create a fork (2 immediate winning threats) or avoid allowing one,
+  // while keeping exact rng-based behavior for single-move ties.
+  const opp = opponentOf(aiPlayer);
+  const scored = emptyCells.map((cell) => {
+    const afterAi = applyMove(moves, aiPlayer, cell);
+    if (!afterAi) return { cell, score: -999 };
+    const aiBoard = boardFromMoves(afterAi);
+    const aiEmpty = aiBoard
+      .map((c, idx) => (c === null ? idx : -1))
+      .filter((idx) => idx >= 0);
+    const oppWins = aiEmpty.some((idx) => {
+      const reply = applyMove(afterAi, opp, idx);
+      return reply && getWinner(reply) === opp;
+    });
+    if (oppWins) return { cell, score: -10 };
+    const threats = aiEmpty.filter((idx) => {
+      const follow = applyMove(afterAi, aiPlayer, idx);
+      return follow && getWinner(follow) === aiPlayer;
+    }).length;
+    return { cell, score: threats * 2 + (cell === 4 ? 1 : 0) };
+  });
+  const bestScore = Math.max(...scored.map((s) => s.score));
+  const bestCandidates = scored
+    .filter((s) => s.score === bestScore)
+    .map((s) => s.cell);
+  const pick = Math.floor(rng() * bestCandidates.length);
+  return bestCandidates[Math.min(pick, bestCandidates.length - 1)];
 }
 
 // The classic nine-cell hard mode has a finite minimax tree and an unbeaten second player.

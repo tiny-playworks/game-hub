@@ -3,13 +3,19 @@ export const ROWS = 20;
 export const SPAWN_X = Math.floor((COLS - 4) / 2);
 export const INITIAL_DROP_INTERVAL = 48;
 export const MIN_DROP_INTERVAL = 8;
+export const LOCK_DELAY_TICKS = 30;
+export const MAX_LOCK_RESETS = 15;
 
 export type ShapeGrid = number[][];
 export type TetrisStatus = 'idle' | 'playing' | 'paused' | 'over';
 export type TetrisBoard = number[][];
 export type TetrisSpecial = 'bomb' | 'ice' | 'wildcard';
 export type TetrisUpgrade =
-  'score_boost' | 'slow_fall' | 'skill_boost' | 'bomb_rate' | 'combo_boost';
+  | 'score_boost'
+  | 'slow_fall'
+  | 'skill_boost'
+  | 'bomb_rate'
+  | 'combo_boost';
 
 export interface TetrisState {
   board: TetrisBoard;
@@ -18,6 +24,15 @@ export interface TetrisState {
   px: number;
   py: number;
   nextPiece: number;
+  nextQueue?: number[];
+  bag?: number[];
+  useBag?: boolean;
+  useLockDelay?: boolean;
+  lockTimer?: number;
+  lockResets?: number;
+  lastActionRotate?: boolean;
+  b2b?: boolean;
+  maxCombo?: number;
   score: number;
   level: number;
   startingLevel?: number;
@@ -59,13 +74,16 @@ export type TetrisAction =
 
 export type TetrisEvent =
   | { type: 'piece_moved'; from: PiecePose; to: PiecePose; fast?: boolean }
-  | { type: 'piece_rotated'; from: PiecePose; to: PiecePose }
+  | { type: 'piece_rotated'; from: PiecePose; to: PiecePose; kicked?: boolean }
   | { type: 'piece_locked'; rows: number[]; hardDropDistance?: number }
   | {
       type: 'lines_cleared';
       rows: number[];
       count: number;
       scoreDelta: number;
+      tSpin?: boolean;
+      b2b?: boolean;
+      perfectClear?: boolean;
     }
   | { type: 'soft_drop_score'; delta: number }
   | { type: 'hard_drop_score'; delta: number; distance: number }
@@ -278,6 +296,39 @@ export const SHAPES: ShapeGrid[][] = [
   ],
 ];
 
+// Official SRS kick tables (screen y increases downward, so +y is down)
+const JLSTZ_KICKS: Record<string, Array<[number, number]>> = {
+  '0->1': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+  '1->0': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+  '1->2': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+  '2->1': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+  '2->3': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+  '3->2': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+  '3->0': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+  '0->3': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+};
+
+const I_KICKS: Record<string, Array<[number, number]>> = {
+  '0->1': [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]],
+  '1->0': [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]],
+  '1->2': [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]],
+  '2->1': [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
+  '2->3': [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]],
+  '3->2': [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]],
+  '3->0': [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
+  '0->3': [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]],
+};
+
+export function getSrsKicks(
+  piece: number,
+  fromRot: number,
+  toRot: number,
+): Array<[number, number]> {
+  if (piece === 1) return [[0, 0]]; // O piece
+  const key = `${normalizeRot(fromRot)}->${normalizeRot(toRot)}`;
+  return (piece === 0 ? I_KICKS[key] : JLSTZ_KICKS[key]) ?? [[0, 0]];
+}
+
 export const TETRIS_COLORS = [
   '',
   '#22d3ee',
@@ -295,17 +346,56 @@ export function createTetrisBoard(): TetrisBoard {
   return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
 }
 
+function drawFromBag(
+  state: Pick<TetrisState, 'bag' | 'useBag'>,
+  rng: () => number,
+): number {
+  if (!state.useBag) return randomPiece(rng);
+  let bag = state.bag ? [...state.bag] : [];
+  if (bag.length === 0) bag = [0, 1, 2, 3, 4, 5, 6];
+  const idx = Math.max(0, Math.min(bag.length - 1, Math.floor(rng() * bag.length)));
+  const piece = bag.splice(idx, 1)[0];
+  state.bag = bag;
+  return piece;
+}
+
 export function createInitialTetrisState(
   rng: () => number = Math.random,
   startingLevel = 1,
+  options?: { useBag?: boolean; useLockDelay?: boolean },
 ): TetrisState {
+  const bagHolder: { bag?: number[]; useBag?: boolean } = {
+    bag: options?.useBag ? [0, 1, 2, 3, 4, 5, 6] : undefined,
+    useBag: Boolean(options?.useBag),
+  };
+  const piece = drawFromBag(bagHolder, rng);
+  const nextPiece = drawFromBag(bagHolder, rng);
+  const nextQueue = options?.useBag
+    ? [
+        nextPiece,
+        drawFromBag(bagHolder, rng),
+        drawFromBag(bagHolder, rng),
+        drawFromBag(bagHolder, rng),
+        drawFromBag(bagHolder, rng),
+      ]
+    : undefined;
+
   return {
     board: createTetrisBoard(),
-    piece: randomPiece(rng),
+    piece,
     rot: 0,
     px: SPAWN_X,
     py: 0,
-    nextPiece: randomPiece(rng),
+    nextPiece,
+    nextQueue,
+    bag: bagHolder.bag,
+    useBag: bagHolder.useBag,
+    useLockDelay: Boolean(options?.useLockDelay),
+    lockTimer: 0,
+    lockResets: 0,
+    lastActionRotate: false,
+    b2b: false,
+    maxCombo: 0,
     score: 0,
     level: startingLevel,
     startingLevel,
@@ -334,6 +424,18 @@ export function createInitialTetrisState(
     pendingUpgradeChoices: [],
     upgrades: {},
   };
+}
+
+function advanceNextPiece(next: TetrisState, rng: () => number): number {
+  if (next.useBag && next.nextQueue && next.nextQueue.length > 0) {
+    const piece = next.nextQueue.shift()!;
+    next.nextQueue.push(drawFromBag(next, rng));
+    next.nextPiece = next.nextQueue[0];
+    return piece;
+  }
+  const piece = next.nextPiece;
+  next.nextPiece = drawFromBag(next, rng);
+  return piece;
 }
 
 export function getActivePose(state: TetrisState): PiecePose {
@@ -387,13 +489,45 @@ export function getGhostY(state: TetrisState): number {
   return ghostY;
 }
 
+function isTSpin(state: TetrisState): boolean {
+  if (state.piece !== 2 || !state.lastActionRotate) return false;
+  // 3-corner T-Spin rule around T piece center (px + 1, py + 1)
+  const corners: Array<[number, number]> = [
+    [state.px, state.py],
+    [state.px + 2, state.py],
+    [state.px, state.py + 2],
+    [state.px + 2, state.py + 2],
+  ];
+  let occupied = 0;
+  for (const [cx, cy] of corners) {
+    if (cx < 0 || cx >= COLS || cy >= ROWS || (cy >= 0 && state.board[cy][cx])) {
+      occupied++;
+    }
+  }
+  return occupied >= 3;
+}
+
+function resetLockIfGrounded(next: TetrisState): void {
+  if (!next.useLockDelay) return;
+  if (
+    hasCollision(next.board, next.piece, next.rot, next.px, next.py + 1) &&
+    (next.lockResets ?? 0) < MAX_LOCK_RESETS
+  ) {
+    next.lockTimer = 0;
+    next.lockResets = (next.lockResets ?? 0) + 1;
+  }
+}
+
 export function applyTetrisAction(
   state: TetrisState,
   action: TetrisAction,
 ): TetrisStepResult {
   if (action.type === 'reset') {
     return {
-      state: createInitialTetrisState(action.rng, state.startingLevel),
+      state: createInitialTetrisState(action.rng, state.startingLevel, {
+        useBag: state.useBag,
+        useLockDelay: state.useLockDelay,
+      }),
       events: [{ type: 'reset' }],
     };
   }
@@ -426,7 +560,12 @@ export function applyTetrisAction(
   }
 
   if (action.type === 'move') {
-    return movePiece(state, action.dx, 0);
+    const moved = movePiece(state, action.dx, 0);
+    if (moved.events.length > 0) {
+      moved.state.lastActionRotate = false;
+      resetLockIfGrounded(moved.state);
+    }
+    return moved;
   }
 
   if (action.type === 'rotate') {
@@ -434,17 +573,39 @@ export function applyTetrisAction(
       action.direction === 'cw'
         ? normalizeRot(state.rot + 1)
         : normalizeRot(state.rot + 3);
-    if (hasCollision(state.board, state.piece, nextRot, state.px, state.py)) {
-      return unchanged(state);
+    const kicks = getSrsKicks(state.piece, state.rot, nextRot);
+    for (let i = 0; i < kicks.length; i++) {
+      const [kx, ky] = kicks[i];
+      if (
+        !hasCollision(
+          state.board,
+          state.piece,
+          nextRot,
+          state.px + kx,
+          state.py + ky,
+        )
+      ) {
+        const next = cloneState(state);
+        const from = getActivePose(next);
+        next.rot = nextRot;
+        next.px += kx;
+        next.py += ky;
+        next.lastActionRotate = true;
+        resetLockIfGrounded(next);
+        return {
+          state: next,
+          events: [
+            {
+              type: 'piece_rotated',
+              from,
+              to: getActivePose(next),
+              kicked: i > 0,
+            },
+          ],
+        };
+      }
     }
-
-    const next = cloneState(state);
-    const from = getActivePose(next);
-    next.rot = nextRot;
-    return {
-      state: next,
-      events: [{ type: 'piece_rotated', from, to: getActivePose(next) }],
-    };
+    return unchanged(state);
   }
 
   if (action.type === 'softDrop') {
@@ -453,8 +614,16 @@ export function applyTetrisAction(
     ) {
       const moved = movePiece(state, 0, 1, true);
       moved.state.score += 1;
+      moved.state.lastActionRotate = false;
+      moved.state.lockTimer = 0;
       moved.events.push({ type: 'soft_drop_score', delta: 1 });
       return moved;
+    }
+    if (state.useLockDelay) {
+      const next = cloneState(state);
+      next.lockTimer = (next.lockTimer ?? 0) + 6;
+      if (next.lockTimer >= LOCK_DELAY_TICKS) return lockPiece(next, action.rng);
+      return { state: next, events: [] };
     }
     return lockPiece(state, action.rng);
   }
@@ -466,6 +635,7 @@ export function applyTetrisAction(
     const distance = ghostY - next.py;
     next.py = ghostY;
     next.score += distance * 2;
+    if (distance > 0) next.lastActionRotate = false;
     const result = lockPiece(next, action.rng, distance);
     if (distance > 0) {
       result.events.unshift({
@@ -491,15 +661,34 @@ export function applyTetrisAction(
       next.fallIntervalBonus,
       next.slowTicks,
     );
+
+    const grounded = hasCollision(
+      next.board,
+      next.piece,
+      next.rot,
+      next.px,
+      next.py + 1,
+    );
+
+    if (next.useLockDelay && grounded) {
+      next.lockTimer = (next.lockTimer ?? 0) + 1;
+      if (next.lockTimer >= LOCK_DELAY_TICKS) {
+        return lockPiece(next, action.rng);
+      }
+      return { state: next, events: [] };
+    }
+
+    next.lockTimer = 0;
     next.dropCounter += 1;
     if (next.dropCounter < next.dropInterval) {
       return { state: next, events: [] };
     }
 
     next.dropCounter = 0;
-    if (!hasCollision(next.board, next.piece, next.rot, next.px, next.py + 1)) {
+    if (!grounded) {
       const from = getActivePose(next);
       next.py += 1;
+      next.lastActionRotate = false;
       return {
         state: next,
         events: [{ type: 'piece_moved', from, to: getActivePose(next) }],
@@ -549,9 +738,8 @@ function holdPiece(
   const currentPiece = next.piece;
   if (next.heldPiece === null) {
     next.heldPiece = currentPiece;
-    next.piece = next.nextPiece;
+    next.piece = advanceNextPiece(next, rng);
     next.activeSpecial = next.nextSpecial;
-    next.nextPiece = randomPiece(rng);
     next.nextSpecial = rollNextSpecial(next, rng);
   } else {
     next.piece = next.heldPiece;
@@ -562,6 +750,9 @@ function holdPiece(
   next.px = SPAWN_X;
   next.py = 0;
   next.holdUsed = true;
+  next.lockTimer = 0;
+  next.lockResets = 0;
+  next.lastActionRotate = false;
 
   if (hasCollision(next.board, next.piece, next.rot, next.px, next.py)) {
     next.status = 'over';
@@ -649,6 +840,7 @@ function lockPiece(
   hardDropDistance = 0,
 ): TetrisStepResult {
   const next = cloneState(state);
+  const tSpin = isTSpin(next);
   const events: TetrisEvent[] = [];
   const lockedRows = new Set<number>();
   const lockedCells: Array<{ x: number; y: number }> = [];
@@ -691,13 +883,25 @@ function lockPiece(
       (next.startingLevel ?? 1) + Math.floor(totalLines / 10),
     );
     next.combo += 1;
+    next.maxCombo = Math.max(next.maxCombo ?? 0, next.combo);
+
+    const isSpecialClear = cleared.rows.length === 4 || tSpin;
+    const b2bActive = Boolean(isSpecialClear && next.b2b);
+    const b2bMult = b2bActive ? 1.5 : 1;
+    next.b2b = isSpecialClear;
+
+    const baseLineScore = tSpin
+      ? [0, 800, 1200, 1600][Math.min(3, cleared.rows.length)]
+      : LINE_SCORES[cleared.rows.length];
+
+    const perfectClear =
+      next.piecesLocked > 0 &&
+      next.board.every((row) => row.every((cell) => cell === 0));
     const comboMultiplier =
       next.combo > 1 ? 1 + (next.combo - 1) * next.comboBonus : 1;
     const scoreDelta = Math.round(
-      LINE_SCORES[cleared.rows.length] *
-        scoreLevel *
-        next.scoreMultiplier *
-        comboMultiplier,
+      (baseLineScore * scoreLevel * b2bMult * next.scoreMultiplier * comboMultiplier) +
+        (perfectClear ? 1000 * scoreLevel : 0),
     );
     next.lines = totalLines;
     next.score += scoreDelta;
@@ -712,12 +916,16 @@ function lockPiece(
       next.skillEnergy +
         Math.round(cleared.rows.length * 25 * next.skillGainMultiplier),
     );
-    events.push({
+    const clearEvent: Extract<TetrisEvent, { type: 'lines_cleared' }> = {
       type: 'lines_cleared',
       rows: cleared.rows,
       count: cleared.rows.length,
       scoreDelta,
-    });
+    };
+    if (tSpin) clearEvent.tSpin = true;
+    if (b2bActive) clearEvent.b2b = true;
+    if (perfectClear) clearEvent.perfectClear = true;
+    events.push(clearEvent);
     maybeOfferUpgrade(next, events);
   } else {
     next.combo = 0;
@@ -729,15 +937,17 @@ function lockPiece(
   }
 
   next.piecesLocked += 1;
-  next.piece = next.nextPiece;
+  next.piece = advanceNextPiece(next, rng);
   next.activeSpecial = next.nextSpecial;
   next.rot = 0;
   next.px = SPAWN_X;
   next.py = 0;
-  next.nextPiece = randomPiece(rng);
   next.nextSpecial = rollNextSpecial(next, rng);
   next.holdUsed = false;
   next.dropCounter = 0;
+  next.lockTimer = 0;
+  next.lockResets = 0;
+  next.lastActionRotate = false;
 
   if (hasCollision(next.board, next.piece, next.rot, next.px, next.py)) {
     next.status = 'over';
@@ -867,6 +1077,8 @@ function cloneState(state: TetrisState): TetrisState {
   return {
     ...state,
     board: state.board.map((row) => [...row]),
+    nextQueue: state.nextQueue ? [...state.nextQueue] : undefined,
+    bag: state.bag ? [...state.bag] : undefined,
     pendingUpgradeChoices: [...state.pendingUpgradeChoices],
     upgrades: { ...state.upgrades },
   };

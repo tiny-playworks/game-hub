@@ -33,6 +33,7 @@ import {
   type TetrisSpecial,
   type TetrisState,
 } from '@/lib/tetris';
+import { isMotionReduced } from '@/lib/juice';
 import {
   createTetrisMaterialLibrary,
   disposeTetrisMaterialLibrary,
@@ -111,6 +112,7 @@ export class Tetris3DEngine implements TetrisEngineController {
   private animationFrame = 0;
   private lastState: TetrisState | null = null;
   private lastRenderTime = 0;
+  private lastBoardSig = '';
   private shake = 0;
 
   constructor(
@@ -139,7 +141,11 @@ export class Tetris3DEngine implements TetrisEngineController {
   sync(state: TetrisState, events: TetrisEvent[] = []): void {
     const previousState = this.lastState;
     this.lastState = state;
-    this.rebuildBoard(state);
+    const boardSig = state.board.map((row) => row.join('')).join('|');
+    if (boardSig !== this.lastBoardSig || events.some((e) => e.type === 'reset')) {
+      this.lastBoardSig = boardSig;
+      this.rebuildBoard(state);
+    }
     this.rebuildGhost(state);
     this.rebuildActivePiece(state);
     this.animateStateChange(events, previousState, state);
@@ -188,7 +194,7 @@ export class Tetris3DEngine implements TetrisEngineController {
     const keyLight = new DirectionalLight('#f8fafc', 2.15);
     keyLight.position.set(4.8, -8, 14);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.left = -9;
     keyLight.shadow.camera.right = 9;
     keyLight.shadow.camera.top = 13;
@@ -364,47 +370,55 @@ export class Tetris3DEngine implements TetrisEngineController {
     const lockEvent = events.find((event) => event.type === 'piece_locked');
     const clearEvent = events.find((event) => event.type === 'lines_cleared');
 
-    if (moveEvent?.type === 'piece_moved') {
-      const from = gridToWorld(moveEvent.from.px, moveEvent.from.py, 0);
-      const to = gridToWorld(moveEvent.to.px, moveEvent.to.py, 0);
-      this.activeGroup.position.copy(from.sub(to));
-      new Tween(this.activeGroup.position, this.tweens)
-        .to({ x: 0, y: 0, z: 0 }, moveEvent.fast ? 80 : 115)
-        .easing(Easing.Quadratic.Out)
-        .start();
-    } else {
-      this.activeGroup.position.set(0, 0, 0);
-    }
-
-    if (rotateEvent?.type === 'piece_rotated') {
-      this.activeGroup.scale.setScalar(0.92);
-      new Tween(this.activeGroup.scale, this.tweens)
-        .to({ x: 1, y: 1, z: 1 }, 125)
-        .easing(Easing.Back.Out)
-        .start();
-    } else {
-      this.activeGroup.scale.setScalar(1);
-    }
-
-    if (lockEvent?.type === 'piece_locked') {
-      this.shake = Math.min(
-        0.16,
-        0.035 + (lockEvent.hardDropDistance ?? 0) * 0.006,
-      );
-      this.pulseLockedRows(lockEvent.rows);
-    }
-
-    if (moveEvent?.type === 'piece_moved' && moveEvent.fast) {
-      this.spawnHardDropTrail(moveEvent);
-    }
-
-    if (clearEvent?.type === 'lines_cleared') {
-      this.spawnLineClearEffect(clearEvent.rows);
-    }
-
     if (!previousState || previousState.status !== state.status) {
       this.ghostGroup.visible =
         state.status === 'playing' || state.status === 'paused';
+    }
+    if (events.length === 0) return;
+
+    const reduce = isMotionReduced();
+    if (moveEvent?.type === 'piece_moved') {
+      if (!reduce) {
+        const from = gridToWorld(moveEvent.from.px, moveEvent.from.py, 0);
+        const to = gridToWorld(moveEvent.to.px, moveEvent.to.py, 0);
+        this.activeGroup.position.copy(from.sub(to));
+        new Tween(this.activeGroup.position, this.tweens)
+          .to({ x: 0, y: 0, z: 0 }, moveEvent.fast ? 80 : 100)
+          .easing(Easing.Quadratic.Out)
+          .start();
+      } else {
+        this.activeGroup.position.set(0, 0, 0);
+      }
+    }
+
+    if (rotateEvent?.type === 'piece_rotated') {
+      if (!reduce) {
+        this.activeGroup.scale.setScalar(0.92);
+        new Tween(this.activeGroup.scale, this.tweens)
+          .to({ x: 1, y: 1, z: 1 }, 120)
+          .easing(Easing.Back.Out)
+          .start();
+      } else {
+        this.activeGroup.scale.setScalar(1);
+      }
+    }
+
+    if (lockEvent?.type === 'piece_locked') {
+      if (!reduce) {
+        this.shake = Math.min(
+          0.16,
+          0.035 + (lockEvent.hardDropDistance ?? 0) * 0.006,
+        );
+        this.pulseLockedRows(lockEvent.rows);
+      }
+    }
+
+    if (moveEvent?.type === 'piece_moved' && moveEvent.fast && !reduce) {
+      this.spawnHardDropTrail(moveEvent);
+    }
+
+    if (clearEvent?.type === 'lines_cleared' && !reduce) {
+      this.spawnLineClearEffect(clearEvent.rows);
     }
   }
 

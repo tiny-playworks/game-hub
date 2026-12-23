@@ -1,36 +1,41 @@
 import { RotateCcw, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameProgress } from '@/components/game/GameProgress';
 import { GameResultOverlay } from '@/components/game/GameResultOverlay';
 import { GameShell, StatPill } from '@/components/game/GameShell';
 import { Button } from '@/components/ui/button';
 import { useArcade, useArcadeSnapshot, useArcadeAutosave, useArcadeResumePosition } from '@/contexts/ArcadeContext';
 import { useLocale } from '@/contexts/LocaleContext';
+import { playArcadeSfx } from '@/lib/arcadeAudio';
+import { formatMessage } from '@/lib/i18n';
+import { shakeElement, vibrate } from '@/lib/juice';
 import { cn } from '@/lib/utils';
 import { useSwipeControls } from '@/hooks/useSwipeControls';
 import { VirtualController } from '../components/common/VirtualController';
 import type { Dir } from '../hooks/use2048Engine';
 import { useEngine2048 } from '../hooks/use2048Engine';
-import { useScreenShake } from '../hooks/useScreenShake';
 import { arcadeChallengeGoal } from '../../shared/contracts/arcadeChallenge';
-import { formatMessage } from '@/lib/i18n';
 import './2048.css';
+
+const MILESTONES = new Set([128, 256, 512, 1024, 2048, 4096, 8192]);
 
 const Game2048 = () => {
   const { t, locale } = useLocale();
   const { difficulty, paused, result, finish, restart, mode } = useArcade();
   const saved = useArcadeResumePosition('2048');
   const size = difficulty === 'normal' ? 5 : difficulty === 'hard' ? 3 : 4;
-  const { state, history, maxCombo, move, undo, canUndo } = useEngine2048(size, saved);
+  const { state, history, maxCombo, moves, move, undo, canUndo } =
+    useEngine2048(size, saved);
   const maxTile = Math.max(
     0,
     ...Object.values(state.tiles).map((tile) => tile.value),
   );
-  const shake = useScreenShake();
-  const [gain, setGain] = useState({ value: 0, id: 0 });
-  const [moves, setMoves] = useState(saved?.moves ?? 0);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [gain, setGain] = useState({ value: 0, combo: 0, id: 0 });
+  const [celebrating, setCelebrating] = useState(0);
   const [continuing, setContinuing] = useState(saved?.continuing ?? false);
   const [banking, setBanking] = useState(false);
+  const highestMilestoneRef = useRef(0);
   const challengeGoal = arcadeChallengeGoal('2048', difficulty);
   const challengeOver =
     mode === 'challenge' &&
@@ -75,22 +80,42 @@ const Game2048 = () => {
         challengeOver
       )
         return;
-      const { addedScore, isMoved } = move(dir);
-      if (isMoved) setMoves((count) => count + 1);
-      if (addedScore > 0)
-        setGain((previous) => ({ value: addedScore, id: previous.id + 1 }));
-      if (addedScore >= 512) {
-        shake();
+      const { addedScore, isMoved, mergeCount, maxMergedValue } = move(dir);
+      if (!isMoved) return;
+
+      if (mergeCount > 0) {
+        const tier = Math.max(0, Math.log2(Math.max(4, maxMergedValue)) - 2);
+        playArcadeSfx('merge', { pitch: tier });
+        vibrate(12);
+        setGain((previous) => ({
+          value: addedScore,
+          combo: state.combo + mergeCount,
+          id: previous.id + 1,
+        }));
+        if (
+          MILESTONES.has(maxMergedValue) &&
+          maxMergedValue > highestMilestoneRef.current
+        ) {
+          highestMilestoneRef.current = maxMergedValue;
+          setCelebrating((n) => n + 1);
+          playArcadeSfx('levelUp');
+          shakeElement(boardRef.current, maxMergedValue >= 512 ? 7 : 4, 240);
+          vibrate([20, 40, 20]);
+        } else if (addedScore >= 512) {
+          shakeElement(boardRef.current, 6, 220);
+        }
+      } else {
+        playArcadeSfx('move', { pitch: 0, intensity: 0.7 });
       }
     },
     [
       move,
-      shake,
       paused,
       result,
       milestone,
       banking,
       state.gameOver,
+      state.combo,
       challengeOver,
     ],
   );
@@ -136,7 +161,7 @@ const Game2048 = () => {
   }, [state.gameOver, tryMove]);
 
   const getTileClass = (value: number) => {
-    if (value <= 2048) return `tile-${value}`;
+    if (value <= 8192) return `tile-${value}`;
     return 'tile-super';
   };
 
@@ -150,7 +175,10 @@ const Game2048 = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={undo}
+            onClick={() => {
+              undo();
+              playArcadeSfx('move', { pitch: -1, intensity: 0.6 });
+            }}
             disabled={
               !canUndo ||
               !!result ||
@@ -204,18 +232,23 @@ const Game2048 = () => {
         />
 
         <div
-          className="puzzle-2048-board relative w-full aspect-square p-2 md:p-3 overflow-hidden"
+          ref={boardRef}
+          className={cn(
+            'puzzle-2048-board relative w-full aspect-square p-2 md:p-3 overflow-hidden',
+            celebrating > 0 && 'puzzle-2048-board-glow',
+          )}
+          data-board-size={size}
           {...swipe}
         >
           {/* Background grid */}
-          <div className="absolute inset-2 md:inset-3 flex flex-wrap">
+          <div className="puzzle-2048-grid absolute inset-2 md:inset-3 flex flex-wrap">
             {Array.from({ length: size * size }).map((_, i) => (
               <div
                 key={i}
-                className="p-1 md:p-1.5"
+                className="puzzle-2048-cell-slot"
                 style={{ width: `${100 / size}%`, height: `${100 / size}%` }}
               >
-                <div className="w-full h-full bg-[#cdc1b4] dark:bg-[#3a3a3a] rounded-md md:rounded-lg" />
+                <div className="puzzle-2048-cell-bg w-full h-full rounded-md md:rounded-lg" />
               </div>
             ))}
           </div>
@@ -223,45 +256,49 @@ const Game2048 = () => {
           {gain.value > 0 && (
             <span key={gain.id} className="puzzle-2048-gain" aria-hidden="true">
               +{gain.value}
+              {gain.combo > 1 ? ` ×${gain.combo}` : ''}
             </span>
           )}
 
-          {/* Active tiles */}
+          {celebrating > 0 && (
+            <div
+              key={`burst-${celebrating}`}
+              className="puzzle-2048-burst"
+              aria-hidden="true"
+            />
+          )}
+
+          {/* Active tiles: GPU transform slide, then delayed merge/spawn pop */}
           <div className="absolute inset-2 md:inset-3">
             {Object.values(state.tiles).map((tile) => {
-              // Ensure destroyed merged tiles are rendered BELOW the new tile
               const zIndex = tile.mergedInto
                 ? 10
                 : tile.isNew || tile.isMerged
                   ? 30
                   : 20;
 
-              // use window to avoid SSR issue, but fallback cleanly
-              const pad =
-                typeof window !== 'undefined' && window.innerWidth >= 768
-                  ? '6px'
-                  : '4px';
-
               return (
                 <div
                   key={tile.id}
-                  className="absolute transition-all duration-150 ease-in-out"
+                  className={cn(
+                    'puzzle-2048-tile-wrap absolute top-0 left-0',
+                    tile.mergedInto && 'puzzle-2048-tile-consumed',
+                  )}
                   style={{
                     width: `${100 / size}%`,
                     height: `${100 / size}%`,
-                    top: `${tile.r * (100 / size)}%`,
-                    left: `${tile.c * (100 / size)}%`,
-                    padding: pad,
+                    transform: `translate3d(${tile.c * 100}%, ${tile.r * 100}%, 0)`,
                     zIndex,
                   }}
                 >
                   <div
                     className={cn(
-                      'w-full h-full flex items-center justify-center rounded-md md:rounded-lg text-2xl sm:text-3xl font-extrabold shadow-sm',
+                      'puzzle-2048-tile w-full h-full flex items-center justify-center rounded-md md:rounded-lg font-extrabold shadow-sm',
                       getTileClass(tile.value),
-                      tile.isNew ? 'animate-pop-in' : '',
-                      tile.isMerged ? 'animate-merge-pop' : '',
+                      tile.isNew && 'animate-pop-in',
+                      tile.isMerged && 'animate-merge-pop',
                     )}
+                    data-digits={String(tile.value).length}
                   >
                     {tile.value}
                   </div>
@@ -272,9 +309,10 @@ const Game2048 = () => {
 
           <GameResultOverlay
             open={!!result}
+            delayMs={700}
             tone={maxTile >= 2048 ? 'win' : 'lose'}
             title={maxTile >= 2048 ? t('common.youWin') : t('2048.gameOver')}
-            description={String(state.score) + ' ' + t('arcade.unit.points')}
+            description={`${state.score} ${t('arcade.unit.points')} · ${maxTile}`}
             onRestart={restart}
           />
         </div>
@@ -289,7 +327,11 @@ const Game2048 = () => {
             <span>
               {moves}/{challengeGoal.moves} {t('arcade.unit.moves')}
             </span>
-          ) : null}
+          ) : (
+            <span>
+              {moves} {t('arcade.unit.moves')}
+            </span>
+          )}
         </div>
       </div>
 

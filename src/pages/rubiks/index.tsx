@@ -5,9 +5,50 @@ import { GameShell, StatPill } from '@/components/game/GameShell';
 import { Button } from '@/components/ui/button';
 import { useArcade, useArcadeSnapshot } from '@/contexts/ArcadeContext';
 import { useLocale } from '@/contexts/LocaleContext';
+import { playArcadeSfx } from '@/lib/arcadeAudio';
+import { blocksArcadeShortcut } from '@/lib/arcadeInput';
 import { formatMessage } from '@/lib/i18n';
+import { gameStorage } from '@/lib/storage';
+import { supportsWebGL } from '@/lib/threeStage';
 import { RubiksCubeEngine } from './RubiksCubeEngine';
 import './rubiks.css';
+
+const HISTORY_KEY = 'game-hub-rubiks-times-v1';
+
+function loadRecentTimes(): number[] {
+  try {
+    const parsed = JSON.parse(gameStorage.getItem(HISTORY_KEY) ?? '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is number => typeof v === 'number' && v > 0).slice(-20)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSolveTime(ms: number): number[] {
+  const next = [...loadRecentTimes(), Math.max(100, Math.round(ms))].slice(-20);
+  try {
+    gameStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore storage failures */
+  }
+  return next;
+}
+
+function formatMs(ms: number): string {
+  const totalSec = ms / 1000;
+  if (totalSec < 60) return `${totalSec.toFixed(1)}s`;
+  const m = Math.floor(totalSec / 60);
+  const s = (totalSec % 60).toFixed(1).padStart(4, '0');
+  return `${m}:${s}`;
+}
+
+function computeAo5(times: number[]): number | null {
+  if (times.length < 5) return null;
+  const recent = [...times.slice(-5)].sort((a, b) => a - b);
+  return (recent[1] + recent[2] + recent[3]) / 3;
+}
 
 const getStatusLabel = (status: string, t: (k: string) => string): string => {
   switch (status) {
@@ -37,6 +78,7 @@ export interface RubiksEngineController {
   reset(): void;
   scramble(moves?: number): void;
   setPaused?(paused: boolean): void;
+  applyNotationMove?(notation: string): void;
   getSnapshot?(): unknown;
   undo(): void;
   getMoveCount(): number;
@@ -46,6 +88,8 @@ interface RubiksEngineFactoryOptions {
   onBusyChange: (busy: boolean) => void;
   onStatusChange: (status: string) => void;
   onMoveCountChange: (count: number) => void;
+  onFirstMove?: () => void;
+  onScrambleNotation?: (notation: string) => void;
   onSolvedChange: (solved: boolean) => void;
 }
 
@@ -68,18 +112,27 @@ const GameRubiks = ({
   const arcade = useArcade();
   const { difficulty, paused, result, finish, newRound } = arcade;
   const scrambleLength =
-    difficulty === 'easy' ? 5 : difficulty === 'hard' ? 25 : 12;
-  const [elapsed, setElapsed] = useState(0);
-  const elapsedRef = useRef(0);
-  const active = useRef(false);
+    difficulty === 'easy' ? 7 : difficulty === 'hard' ? 22 : 14;
+  const scrambleLenRef = useRef(scrambleLength);
+  scrambleLenRef.current = scrambleLength;
+
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const elapsedMsRef = useRef(0);
+  const timerRunningRef = useRef(false);
+  const armedRef = useRef(false);
+  const lastTickRef = useRef(0);
   const finishRef = useRef(finish);
   finishRef.current = finish;
+
   const stageRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<RubiksEngineController | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('正在初始化');
   const [moveCount, setMoveCount] = useState(0);
+  const [notation, setNotation] = useState('');
+  const [times, setTimes] = useState<number[]>(() => loadRecentTimes());
 
+  // Engine mounts ONCE and is not recreated on difficulty changes!
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -93,14 +146,30 @@ const GameRubiks = ({
       onBusyChange: setBusy,
       onStatusChange: (value) => {
         setStatus(value);
-        if (value === '打乱完成') active.current = true;
+        if (value === '打乱完成') {
+          armedRef.current = true;
+          timerRunningRef.current = false;
+        }
       },
+      onFirstMove: () => {
+        if (armedRef.current && !timerRunningRef.current) {
+          timerRunningRef.current = true;
+          lastTickRef.current = performance.now();
+        }
+      },
+      onScrambleNotation: setNotation,
       onMoveCountChange: setMoveCount,
       onSolvedChange: (solved) => {
-        if (solved && active.current) {
-          active.current = false;
-          finishRef.current('win', Math.max(1, elapsedRef.current), {
-            scrambleMoves: scrambleLength,
+        if (solved && armedRef.current) {
+          armedRef.current = false;
+          timerRunningRef.current = false;
+          const ms = Math.max(100, elapsedMsRef.current);
+          const updated = saveSolveTime(ms);
+          setTimes(updated);
+          playArcadeSfx('win');
+          finishRef.current('win', Math.max(1, Math.round(ms / 1000)), {
+            scrambleMoves: scrambleLenRef.current,
+            elapsedMs: ms,
           });
         }
       },
@@ -113,45 +182,80 @@ const GameRubiks = ({
       engine.dispose();
       engineRef.current = null;
     };
-  }, [createEngine, scrambleLength]);
+  }, [createEngine]);
 
   useEffect(() => {
     engineRef.current?.setPaused?.(paused);
   }, [paused]);
+
+  // Smooth millisecond timer started on first player turn
   useEffect(() => {
     if (paused || result) return;
-    const timer = window.setInterval(() => {
-      if (active.current) {
-        elapsedRef.current++;
-        setElapsed(elapsedRef.current);
+    let rafId = 0;
+    const tick = (now: number) => {
+      rafId = requestAnimationFrame(tick);
+      if (timerRunningRef.current) {
+        const dt = lastTickRef.current ? Math.min(200, now - lastTickRef.current) : 0;
+        lastTickRef.current = now;
+        elapsedMsRef.current += dt;
+        setElapsedMs(elapsedMsRef.current);
+      } else {
+        lastTickRef.current = now;
       }
-    }, 1000);
-    return () => clearInterval(timer);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
   }, [paused, result]);
+
+  // Keyboard WCA notation support: R/U/F/L/D/B (hold Shift for inverse ')
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (paused || result || blocksArcadeShortcut(e)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = e.key.toUpperCase();
+      if ('RUFLDB'.includes(key)) {
+        e.preventDefault();
+        engineRef.current?.applyNotationMove?.(e.shiftKey ? `${key}'` : key);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [paused, result]);
+
   useArcadeSnapshot(() => ({
     status,
     busy,
     moveCount,
-    elapsed,
+    elapsed: Math.round(elapsedMs / 1000),
+    elapsedMs,
     scrambleLength,
+    notation,
     cube: engineRef.current?.getSnapshot?.(),
   }));
+
   const scramble = () => {
     if (paused || busy) return;
-    active.current = false;
+    armedRef.current = false;
+    timerRunningRef.current = false;
     newRound();
-    elapsedRef.current = 0;
-    setElapsed(0);
+    elapsedMsRef.current = 0;
+    setElapsedMs(0);
     engineRef.current?.scramble(scrambleLength);
     arcade.start();
   };
+
   const reset = () => {
-    active.current = false;
+    armedRef.current = false;
+    timerRunningRef.current = false;
     newRound();
-    elapsedRef.current = 0;
-    setElapsed(0);
+    elapsedMsRef.current = 0;
+    setElapsedMs(0);
     engineRef.current?.reset();
   };
+
+  const ao5 = computeAo5(times);
+  const pb = times.length > 0 ? Math.min(...times) : null;
+
   return (
     <GameShell
       autoStart={false}
@@ -159,7 +263,14 @@ const GameRubiks = ({
       subtitle={t('game.rubiks.description')}
       status={
         <>
-          <StatPill label={t('arcade.unit.seconds')} value={elapsed} />
+          <StatPill
+            label={locale === 'zh' ? '计时' : 'Time'}
+            value={formatMs(elapsedMs)}
+          />
+          {ao5 !== null && (
+            <StatPill label="ao5" value={formatMs(ao5)} tone="active" />
+          )}
+          {pb !== null && <StatPill label="PB" value={formatMs(pb)} />}
         </>
       }
       toolbar={
@@ -202,6 +313,14 @@ const GameRubiks = ({
         </div>
       }
     >
+      {notation && (
+        <p
+          className="mb-1 rounded-lg border border-border bg-muted/40 px-3 py-1.5 font-mono text-xs tracking-wider text-muted-foreground"
+          aria-label={locale === 'zh' ? '打乱公式' : 'Scramble notation'}
+        >
+          {notation}
+        </p>
+      )}
       <div
         className="rubiks-stage-shell relative w-full overflow-hidden rounded-2xl"
         style={{ display: 'block', height: 'min(60dvh, 620px)' }}
@@ -209,30 +328,23 @@ const GameRubiks = ({
         <div ref={stageRef} className="rubiks-stage h-full w-full" />
         <GameResultOverlay
           open={!!result}
+          delayMs={700}
           tone="win"
           title={t('rubiks.status.solved')}
-          description={`${elapsed} ${t('arcade.unit.seconds')}`}
+          description={`${formatMs(elapsedMs)} · ${formatMessage(locale, 'rubiks.moves', { count: moveCount })}`}
           onRestart={arcade.restart}
         />
         <div className="rubiks-help" aria-live="polite">
           <span className="rubiks-status">{getStatusLabel(status, t)}</span>
-          <span>{t('rubiks.help.drag')}</span>
-          <i aria-hidden="true" />
-          <span>{t('rubiks.help.rotate')}</span>
-          <i aria-hidden="true" />
-          <span>{t('rubiks.help.zoom')}</span>
+          <span>
+            {locale === 'zh'
+              ? '拖方块转层 · 拖空白处转视角 · R/U/F/L/D/B'
+              : 'Drag cube to turn · Drag background to orbit · R/U/F/L/D/B'}
+          </span>
         </div>
       </div>
     </GameShell>
   );
 };
-
-function supportsWebGL(): boolean {
-  if (typeof document === 'undefined') return false;
-  const canvas = document.createElement('canvas');
-  return Boolean(
-    canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl'),
-  );
-}
 
 export default GameRubiks;

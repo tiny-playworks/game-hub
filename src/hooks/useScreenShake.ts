@@ -1,20 +1,28 @@
-import { useCallback } from 'react';
+import { type RefObject, useCallback } from 'react';
+import { isMotionReduced, shakeElement } from '@/lib/juice';
 
-export function useScreenShake() {
-  const shake = useCallback(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Prevent adding multiple classes if already shaking
-    if (document.body.classList.contains('animate-game-shake')) {
-      document.body.classList.remove('animate-game-shake');
-      // Trigger reflow
-      void document.body.offsetWidth;
-    }
-    document.body.classList.add('animate-game-shake');
-
-    setTimeout(() => {
-      document.body.classList.remove('animate-game-shake');
-    }, 300);
-  }, []);
+export function useScreenShake(targetRef?: RefObject<HTMLElement | null>) {
+  const shake = useCallback(
+    (intensity = 6, durationMs = 240) => {
+      if (isMotionReduced()) return;
+      const target =
+        targetRef?.current ??
+        document.querySelector<HTMLElement>('.game-stage');
+      if (target) {
+        shakeElement(target, intensity, durationMs);
+        return;
+      }
+      if (document.body.classList.contains('animate-game-shake')) {
+        document.body.classList.remove('animate-game-shake');
+        void document.body.offsetWidth;
+      }
+      document.body.classList.add('animate-game-shake');
+      window.setTimeout(() => {
+        document.body.classList.remove('animate-game-shake');
+      }, durationMs);
+    },
+    [targetRef],
+  );
 
   return shake;
 }

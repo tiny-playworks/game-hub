@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from 'lucide-react';
 import { blocksArcadeShortcut } from '@/lib/arcadeInput';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GameProgress } from '@/components/game/GameProgress';
@@ -7,9 +8,16 @@ import { GameShell, StatPill } from '@/components/game/GameShell';
 import { Button } from '@/components/ui/button';
 import { useArcade, useArcadeSnapshot } from '@/contexts/ArcadeContext';
 import { useLocale } from '@/contexts/LocaleContext';
+import { playArcadeSfx } from '@/lib/arcadeAudio';
+import {
+  evaluateGuessHeat,
+  evaluateGuessTrend,
+  type GuessHeat,
+  type GuessTrend,
+} from '@/lib/guessNumber';
 import { formatMessage } from '@/lib/i18n';
+import { shakeElement, vibrate } from '@/lib/juice';
 import { cn } from '@/lib/utils';
-import { useScreenShake } from '../hooks/useScreenShake';
 import './guess-number.css';
 
 const MIN = 1;
@@ -19,27 +27,22 @@ const PENALTY_TIME = 5;
 interface GuessHistory {
   guess: number;
   distance: number;
-  heat: 'hot' | 'warm' | 'cool' | 'cold' | 'correct';
+  heat: GuessHeat;
+  trend: GuessTrend;
   message: string;
 }
 
-const getHeat = (
-  distance: number,
+const getHeatMessage = (
+  heat: GuessHeat,
   isLarger: boolean,
   t: (key: string) => string,
-): { heat: GuessHistory['heat']; message: string } => {
-  if (distance === 0) return { heat: 'correct', message: t('guess.correct') };
+): string => {
+  if (heat === 'correct') return t('guess.correct');
   const dir = isLarger ? t('guess.larger') : t('guess.smaller');
-  if (distance <= 5)
-    return { heat: 'hot', message: `${dir} ${t('guess.heat.hot')}` };
-  if (distance <= 15)
-    return { heat: 'warm', message: `${dir} ${t('guess.heat.warm')}` };
-  if (distance <= 30)
-    return { heat: 'cool', message: `${dir} ${t('guess.heat.cool')}` };
-  return { heat: 'cold', message: `${dir} ${t('guess.heat.cold')}` };
+  return `${dir} ${t(`guess.heat.${heat}`)}`;
 };
 
-const getHeatColor = (heat: GuessHistory['heat']) => {
+const getHeatColor = (heat: GuessHeat) => {
   switch (heat) {
     case 'hot':
       return 'text-red-500 font-bold';
@@ -50,15 +53,30 @@ const getHeatColor = (heat: GuessHistory['heat']) => {
     case 'cold':
       return 'text-blue-600';
     case 'correct':
-      return 'text-green-500 font-extrabold animate-pulse';
+      return 'text-green-500 font-extrabold';
+  }
+};
+
+const getHeatPinColor = (heat: GuessHeat) => {
+  switch (heat) {
+    case 'hot':
+      return '#f0715b';
+    case 'warm':
+      return '#f5a962';
+    case 'cool':
+      return '#67c3d4';
+    case 'cold':
+      return '#7ca6df';
+    case 'correct':
+      return '#6dd48e';
   }
 };
 
 const GameGuessNumber = () => {
   const { locale, t } = useLocale();
-  const shake = useScreenShake();
   const { difficulty, paused, finish, restart, start } = useArcade();
   const MAX = difficulty === 'easy' ? 100 : difficulty === 'hard' ? 1000 : 500;
+  const span = MAX - MIN;
   const [answer] = useState(
     () => Math.floor(Math.random() * (MAX - MIN + 1)) + MIN,
   );
@@ -70,37 +88,42 @@ const GameGuessNumber = () => {
   const [currentGuess, setCurrentGuess] = useState('');
   const [bounds, setBounds] = useState({ min: MIN, max: MAX });
   const [inputError, setInputError] = useState(false);
+  const [blindMode, setBlindMode] = useState(false);
 
+  const consoleRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
-  // Timer logic
+  // Single clean timer interval (doesn't rebuild every second)
   useEffect(() => {
     if (paused || status !== 'playing') return;
-
-    if (timeLeft <= 0) {
-      setStatus('lost');
-      shake();
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => prev - 1);
+    const timer = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        const next = Math.max(0, prev - 1);
+        if (next <= 5 && next > 0) playArcadeSfx('countdown', { pitch: 0 });
+        if (next === 0) {
+          setStatus('lost');
+          shakeElement(consoleRef.current, 8, 280);
+          vibrate([60, 40, 60]);
+        }
+        return next;
+      });
     }, 1000);
+    return () => window.clearInterval(timer);
+  }, [status, paused]);
 
-    return () => clearInterval(timer);
-  }, [timeLeft, status, shake, paused]);
-
-  // Scroll log to bottom on new history
+  // Scroll log to bottom only when a new entry is appended
   useEffect(() => {
     if (logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
-  });
+  }, [history.length]);
 
   const handleInput = useCallback(
     (char: string) => {
       if (paused || status !== 'playing') return;
-      if (currentGuess.length >= String(MAX).length) return; // max 3 digits
+      if (currentGuess.length >= String(MAX).length) return;
+      playArcadeSfx('tick', { intensity: 0.7 });
+      setInputError(false);
       setCurrentGuess((prev) => prev + char);
     },
     [currentGuess.length, status, MAX, paused],
@@ -108,6 +131,7 @@ const GameGuessNumber = () => {
 
   const handleBackspace = useCallback(() => {
     if (paused || status !== 'playing') return;
+    playArcadeSfx('move', { pitch: -1, intensity: 0.5 });
     setCurrentGuess((prev) => prev.slice(0, -1));
   }, [status, paused]);
 
@@ -115,8 +139,12 @@ const GameGuessNumber = () => {
     if (paused || status !== 'playing' || !currentGuess) return;
 
     const n = Number.parseInt(currentGuess, 10);
-    if (Number.isNaN(n) || n < bounds.min || n > bounds.max) {
-      shake();
+    const minCheck = blindMode ? MIN : bounds.min;
+    const maxCheck = blindMode ? MAX : bounds.max;
+    if (Number.isNaN(n) || n < minCheck || n > maxCheck) {
+      playArcadeSfx('error');
+      shakeElement(consoleRef.current, 6, 200);
+      vibrate(30);
       setInputError(true);
       setCurrentGuess('');
       return;
@@ -124,24 +152,39 @@ const GameGuessNumber = () => {
 
     setInputError(false);
     const distance = Math.abs(answer - n);
-    const { heat, message } = getHeat(distance, n > answer, t);
+    const { heat, closeness } = evaluateGuessHeat(distance, span);
+    const prevDistance = history.length ? history[history.length - 1].distance : null;
+    const trend = evaluateGuessTrend(prevDistance, distance);
+    const message = getHeatMessage(heat, n > answer, t);
 
-    const newEntry: GuessHistory = { guess: n, distance, heat, message };
+    const newEntry: GuessHistory = { guess: n, distance, heat, trend, message };
     setHistory((prev) => [...prev, newEntry]);
 
     if (distance === 0) {
+      playArcadeSfx('levelUp');
+      vibrate([20, 35, 30]);
       setStatus('won');
     } else {
+      playArcadeSfx('heat', { pitch: closeness });
       setBounds((previous) =>
-        n > answer ? { ...previous, max: n - 1 } : { ...previous, min: n + 1 },
+        n > answer
+          ? { ...previous, max: Math.min(previous.max, n - 1) }
+          : { ...previous, min: Math.max(previous.min, n + 1) },
       );
-      setTimeLeft((prev) => Math.max(0, prev - PENALTY_TIME));
+      setTimeLeft((prev) => {
+        const next = Math.max(0, prev - PENALTY_TIME);
+        if (next === 0) {
+          setStatus('lost');
+          shakeElement(consoleRef.current, 8, 280);
+          vibrate([60, 40, 60]);
+        }
+        return next;
+      });
     }
 
     setCurrentGuess('');
-  }, [answer, currentGuess, shake, status, t, paused, bounds]);
+  }, [answer, blindMode, bounds, currentGuess, history, MAX, span, status, t, paused]);
 
-  // Keyboard support
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (paused || status !== 'playing') return;
@@ -166,16 +209,18 @@ const GameGuessNumber = () => {
     attempts: history.length,
     history,
     input: currentGuess,
+    blindMode,
   }));
   useEffect(() => {
     if (status === 'won' || status === 'lost')
       finish(status === 'won' ? 'win' : 'lose', history.length, {
         range: MAX,
         guesses: history.length,
+        timeLeft,
+        blindMode,
       });
-  }, [status, history.length, MAX, finish]);
+  }, [status, history.length, MAX, timeLeft, blindMode, finish]);
 
-  // Numpad layout
   const padKeys = [
     '1',
     '2',
@@ -190,6 +235,10 @@ const GameGuessNumber = () => {
     '0',
     'SUBMIT',
   ] as const;
+
+  const leftPct = blindMode ? 0 : ((bounds.min - MIN) / span) * 100;
+  const widthPct = blindMode ? 100 : Math.max(2, ((bounds.max - bounds.min) / span) * 100);
+  const optimalGuesses = Math.ceil(Math.log2(MAX - MIN + 1));
 
   return (
     <GameShell
@@ -207,20 +256,60 @@ const GameGuessNumber = () => {
         </>
       }
       toolbar={
-        <Button variant="outline" size="sm" onClick={restart}>
-          {t('common.restart')}
-        </Button>
+        <>
+          <Button
+            variant={blindMode ? 'default' : 'outline'}
+            size="sm"
+            aria-pressed={blindMode}
+            onClick={() => setBlindMode((v) => !v)}
+          >
+            {blindMode ? (
+              <EyeOff className="size-4" />
+            ) : (
+              <Eye className="size-4" />
+            )}
+            {locale === 'zh' ? '隐藏范围' : 'Hide bounds'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={restart}>
+            {t('common.restart')}
+          </Button>
+        </>
       }
     >
       <GameProgress
         label={t('arcade.possibleRange')}
-        value={`${bounds.min} – ${bounds.max}`}
-        current={MAX - (bounds.max - bounds.min) - 1}
-        target={MAX - 1}
+        value={blindMode ? `${MIN} – ${MAX}` : `${bounds.min} – ${bounds.max}`}
+        current={blindMode ? history.length : MAX - (bounds.max - bounds.min) - 1}
+        target={blindMode ? optimalGuesses : MAX - 1}
       />
-      <div className="guess-console">
+      <div ref={consoleRef} className="guess-console">
         <div className="guess-console-top">
-          <span>{t('arcade.guessClue')}</span>
+          <span>
+            {t('arcade.guessClue')}
+            {history.length > 0 && history[history.length - 1].trend && (
+              <em
+                className={cn(
+                  'guess-trend-chip',
+                  history[history.length - 1].trend === 'warmer' &&
+                    'guess-trend-warmer',
+                  history[history.length - 1].trend === 'colder' &&
+                    'guess-trend-colder',
+                )}
+              >
+                {history[history.length - 1].trend === 'warmer'
+                  ? locale === 'zh'
+                    ? '↑ 更近'
+                    : '↑ Warmer'
+                  : history[history.length - 1].trend === 'colder'
+                    ? locale === 'zh'
+                      ? '↓ 更远'
+                      : '↓ Colder'
+                    : locale === 'zh'
+                      ? '= 持平'
+                      : '= Same'}
+              </em>
+            )}
+          </span>
           <strong className={timeLeft <= 10 ? 'text-red-300' : ''}>
             {Math.floor(timeLeft / 60)
               .toString()
@@ -228,10 +317,41 @@ const GameGuessNumber = () => {
             :{(timeLeft % 60).toString().padStart(2, '0')}
           </strong>
         </div>
+
+        {/* Animated number line visualizer */}
+        <div className="guess-number-line" aria-hidden="true">
+          <div className="guess-line-track">
+            <div
+              className="guess-line-window"
+              style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+            />
+            {history.map((entry, idx) => {
+              const pct = ((entry.guess - MIN) / span) * 100;
+              return (
+                <span
+                  key={`${idx}-${entry.guess}`}
+                  className={cn(
+                    'guess-line-pin',
+                    entry.heat === 'correct' && 'guess-line-pin-win',
+                  )}
+                  style={{
+                    left: `${pct}%`,
+                    backgroundColor: getHeatPinColor(entry.heat),
+                  }}
+                />
+              );
+            })}
+          </div>
+          <div className="guess-line-labels">
+            <span>{blindMode ? MIN : bounds.min}</span>
+            <span>{blindMode ? MAX : bounds.max}</span>
+          </div>
+        </div>
+
         <div ref={logRef} className="guess-history" aria-live="polite">
           {history.length === 0 && <p>{t('guess.waitingInput')}</p>}
           {history.map((entry, index) => (
-            <div key={index}>
+            <div key={`${index}-${entry.guess}`} className="guess-history-row">
               <span>
                 #{index + 1} · <strong>{entry.guess}</strong>
               </span>
@@ -268,7 +388,9 @@ const GameGuessNumber = () => {
           <p className="guess-input-hint" role="status">
             {inputError
               ? t('arcade.outsideRange')
-              : `${bounds.min} – ${bounds.max}`}
+              : blindMode
+                ? `${MIN} – ${MAX}`
+                : `${bounds.min} – ${bounds.max}`}
           </p>
           <div className="guess-keypad">
             {padKeys.map((key) => (
@@ -300,6 +422,7 @@ const GameGuessNumber = () => {
         )}
         <GameResultOverlay
           open={status === 'won' || status === 'lost'}
+          delayMs={status === 'won' ? 750 : 450}
           tone={status === 'won' ? 'win' : 'lose'}
           title={status === 'won' ? t('guess.won') : t('guess.lost')}
           description={formatMessage(
@@ -307,6 +430,13 @@ const GameGuessNumber = () => {
             status === 'won' ? 'guess.wonDesc' : 'guess.lostDesc',
             { answer, timeLeft },
           )}
+          detail={
+            <span>
+              {locale === 'zh'
+                ? `本次 ${history.length} 步（理想二分 ${optimalGuesses} 步）· 剩余 ${timeLeft} 秒`
+                : `${history.length} guesses (optimal ${optimalGuesses}) · ${timeLeft}s left`}
+            </span>
+          }
           onRestart={restart}
         />
       </div>

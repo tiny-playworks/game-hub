@@ -71,15 +71,59 @@ export function shuffle<T>(arr: T[], rng: () => number): T[] {
   return out;
 }
 
+export const MEMORY_THEMES = {
+  animals: [
+    '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐯',
+    '🦁', '🐮', '🐷', '🐸', '🐙', '🦋', '🦄', '🦉', '🐧',
+    '🐢', '🐬', '🦩', '🐝',
+  ],
+  food: [
+    '🍎', '🍋', '🍑', '🍓', '🍒', '🍇', '🍉', '🥝', '🥑',
+    '🍣', '🍜', '🥟', '🍡', '🥐', '🧁', '🍩', '🍪', '🍵',
+    '🍕', '🍔', '🌮', '🍦',
+  ],
+  nature: [
+    '🌸', '🌻', '🌺', '🍀', '🌿', '🍁', '🎋', '🌙', '⭐',
+    '🌈', '🔥', '💧', '❄️', '⚡', '🐚', '🪸', '⛰️', '🌊',
+    '🌷', '🌵', '🍄', '🌰',
+  ],
+  hanzi: [
+    '春', '夏', '秋', '冬', '风', '花', '雪', '月', '山',
+    '水', '云', '星', '茶', '琴', '棋', '书', '画', '竹',
+    '梅', '兰', '菊', '松',
+  ],
+} as const;
+
+export type MemoryTheme = keyof typeof MEMORY_THEMES;
+
+export function generateThemedCards(
+  theme: MemoryTheme,
+  pairCount: number,
+  rng: () => number,
+): MemoryCard[] {
+  const pool = [...MEMORY_THEMES[theme]];
+  const shuffledPool = shuffle(pool, rng);
+  const picked = shuffledPool.slice(0, pairCount);
+  const list = [...picked, ...picked].map((emoji, i) => ({
+    id: i,
+    emoji,
+    flipped: false,
+    matched: false,
+    error: false,
+  }));
+  return shuffle(list, rng);
+}
+
 export function generateCards(
   level: number,
   rng: () => number,
   pairCount: number = MEMORY.pairCount,
 ): MemoryCard[] {
-  const offset = (level - 1) % (MEMORY_EMOJIS.length / pairCount);
+  const maxOffsets = Math.max(1, Math.floor(MEMORY_EMOJIS.length / pairCount));
+  const offset = (level - 1) % maxOffsets;
   const pairs = MEMORY_EMOJIS.slice(
     offset * pairCount,
-    offset * MEMORY.pairCount + pairCount,
+    offset * pairCount + pairCount,
   );
   const list = [...pairs, ...pairs].map((emoji, i) => ({
     id: i,

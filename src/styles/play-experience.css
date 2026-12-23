@@ -299,10 +299,37 @@
     border-radius: 0;
   }
 }
+@keyframes juice-shake-kf {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 2px, 0); }
+  45% { transform: translate3d(4px, -2px, 0); }
+  70% { transform: translate3d(-3px, 1px, 0); }
+}
+.juice-shake {
+  animation: juice-shake-kf 220ms ease-out;
+}
+@keyframes juice-float-up {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, -6px) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -34px) scale(0.96); }
+}
+.juice-float-up {
+  animation: juice-float-up 720ms ease-out forwards;
+}
+@keyframes juice-win-pulse {
+  0%, 100% { filter: drop-shadow(0 0 0px var(--arcade-gold)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 10px var(--arcade-gold)); transform: scale(1.06); }
+}
+.juice-win-pulse {
+  animation: juice-win-pulse 760ms ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .journey-result-card,
   .game-milestone,
-  .game-result-card {
+  .game-result-card,
+  .juice-shake,
+  .juice-float-up,
+  .juice-win-pulse {
     animation: none !important;
   }
 }

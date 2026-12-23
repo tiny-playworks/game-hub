@@ -1,7 +1,7 @@
 import { blocksArcadeShortcut } from '@/lib/arcadeInput';
 import {
-  type TouchEvent,
   type PointerEvent,
+  type TouchEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -16,7 +16,10 @@ import { Button } from '@/components/ui/button';
 import { useArcade, useArcadeSnapshot } from '@/contexts/ArcadeContext';
 import { useLocale } from '@/contexts/LocaleContext';
 import { arcadeStatsKey } from '@/lib/arcade';
+import { playArcadeSfx } from '@/lib/arcadeAudio';
 import { formatMessage } from '@/lib/i18n';
+import { vibrate } from '@/lib/juice';
+import { supportsWebGL } from '@/lib/threeStage';
 import {
   applyTetrisAction,
   createInitialTetrisState,
@@ -66,6 +69,36 @@ const createDefaultEngine: TetrisEngineFactory = (host, options) => {
   return new Tetris3DEngine(host, options);
 };
 
+function MiniPieceGrid({ piece, size = 14 }: { piece: number | null; size?: number }) {
+  const shape = piece === null ? null : SHAPES[piece]?.[0];
+  return (
+    <div
+      className="tetris-next-grid"
+      style={{
+        gridTemplateColumns: `repeat(4, ${size}px)`,
+        gridTemplateRows: `repeat(4, ${size}px)`,
+      }}
+    >
+      {Array.from({ length: 16 }).map((_, i) => {
+        const r = Math.floor(i / 4);
+        const c = i % 4;
+        const filled = Boolean(shape?.[r]?.[c]);
+        return (
+          <i
+            key={i}
+            className={`tetris-next-cell${filled ? ' is-filled' : ''}`}
+            style={
+              filled && piece !== null
+                ? { backgroundColor: TETRIS_COLORS[piece + 1] }
+                : undefined
+            }
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 const GameTetris3D = ({
   createEngine = createDefaultEngine,
 }: GameTetris3DProps) => {
@@ -78,7 +111,10 @@ const GameTetris3D = ({
   const stageRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<TetrisEngineController | null>(null);
   const stateRef = useRef<TetrisState>(
-    createInitialTetrisState(Math.random, startingLevel),
+    createInitialTetrisState(Math.random, startingLevel, {
+      useBag: true,
+      useLockDelay: true,
+    }),
   );
   const { locale, t } = useLocale();
   const [state, setState] = useState<TetrisState>(() => stateRef.current);
@@ -86,16 +122,82 @@ const GameTetris3D = ({
     (store) => store.stats[arcadeStatsKey('tetris', difficulty)]?.maxLines ?? 0,
   );
   const [theme, setTheme] = useState<'glass' | 'neon'>('glass');
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [callout, setCallout] = useState<{ text: string; id: number } | null>(
+    null,
+  );
+  const touchStartRef = useRef<{ x: number; y: number; at: number } | null>(
+    null,
+  );
   const dasRef = useRef(createDasArrState());
   const dasLastTimeRef = useRef(0);
+  const softDropHeldRef = useRef(false);
 
-  const commitAction = useCallback((action: TetrisAction): TetrisEvent[] => {
-    const result = applyTetrisAction(stateRef.current, action);
-    stateRef.current = result.state;
-    setState(result.state);
-    return result.events;
+  const playEventsSfx = useCallback((events: TetrisEvent[]) => {
+    for (const ev of events) {
+      if (ev.type === 'piece_moved' && !ev.fast) {
+        playArcadeSfx('move', { intensity: 0.45 });
+      } else if (ev.type === 'piece_rotated') {
+        playArcadeSfx('rotate', { intensity: ev.kicked ? 0.9 : 0.7 });
+      } else if (ev.type === 'piece_locked') {
+        if ((ev.hardDropDistance ?? 0) > 0) {
+          playArcadeSfx('hardDrop');
+          vibrate(14);
+        } else {
+          playArcadeSfx('lock', { intensity: 0.7 });
+        }
+      } else if (ev.type === 'lines_cleared') {
+        if (ev.tSpin) {
+          playArcadeSfx('tspin');
+          setCallout((prev) => ({
+            text: ev.b2b ? 'B2B T-SPIN!' : 'T-SPIN!',
+            id: (prev?.id ?? 0) + 1,
+          }));
+        } else if (ev.count === 4) {
+          playArcadeSfx('tetris');
+          vibrate([20, 30, 30]);
+          setCallout((prev) => ({
+            text: ev.b2b ? 'B2B TETRIS!' : 'TETRIS!',
+            id: (prev?.id ?? 0) + 1,
+          }));
+        } else {
+          playArcadeSfx('lineClear', { count: ev.count });
+          if (ev.perfectClear) {
+            setCallout((prev) => ({
+              text: 'ALL CLEAR!',
+              id: (prev?.id ?? 0) + 1,
+            }));
+          } else if (ev.count >= 2) {
+            setCallout((prev) => ({
+              text: ev.count === 3 ? 'TRIPLE!' : 'DOUBLE!',
+              id: (prev?.id ?? 0) + 1,
+            }));
+          }
+        }
+      } else if (ev.type === 'skill_used') {
+        playArcadeSfx('levelUp', { intensity: 0.8 });
+      } else if (ev.type === 'piece_held') {
+        playArcadeSfx('flip', { intensity: 0.65 });
+      } else if (ev.type === 'game_over') {
+        playArcadeSfx('lose');
+      }
+    }
   }, []);
+
+  const commitAction = useCallback(
+    (action: TetrisAction, forceRender = false): TetrisEvent[] => {
+      const result = applyTetrisAction(stateRef.current, action);
+      stateRef.current = result.state;
+      // Avoid 60Hz React re-renders on silent gravity ticks!
+      if (forceRender || result.events.length > 0 || action.type !== 'tick') {
+        setState(result.state);
+      }
+      if (result.events.length > 0) {
+        playEventsSfx(result.events);
+      }
+      return result.events;
+    },
+    [playEventsSfx],
+  );
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -112,46 +214,86 @@ const GameTetris3D = ({
   }, [createEngine]);
 
   useEffect(() => {
-    engineRef.current?.sync(state, []);
-  }, [state]);
-
-  useEffect(() => {
     engineRef.current?.setTheme?.(theme);
   }, [theme]);
 
+  // Single unified rAF loop for gravity ticks, DAS/ARR, and soft-drop repeat
   useEffect(() => {
-    if (paused || state.status !== 'playing') return;
-    const id = window.setInterval(() => {
-      const events = commitAction({ type: 'tick' });
-      engineRef.current?.sync(stateRef.current, events);
-    }, TICK_MS);
-    return () => window.clearInterval(id);
+    if (paused || state.status !== 'playing') {
+      dasRef.current = createDasArrState();
+      dasLastTimeRef.current = 0;
+      softDropHeldRef.current = false;
+      return;
+    }
+
+    let rafId = 0;
+    let last = performance.now();
+    let acc = 0;
+    let softDropAcc = 0;
+
+    const loop = (time: number) => {
+      rafId = requestAnimationFrame(loop);
+      const dt = Math.min(50, Math.max(0, time - last));
+      last = time;
+      if (pausedRef.current || stateRef.current.status !== 'playing') return;
+
+      // DAS/ARR horizontal movement
+      if (dasRef.current.held !== null) {
+        const result = dasArrTick(dasRef.current, dt, DEFAULT_DAS_ARR);
+        dasRef.current = result.state;
+        for (let i = 0; i < result.fires; i++) {
+          const events = commitAction({
+            type: 'move',
+            dx: result.state.held ?? 0,
+          });
+          engineRef.current?.sync(stateRef.current, events);
+        }
+      }
+
+      // Smooth soft-drop repeat while Down is held
+      if (softDropHeldRef.current) {
+        softDropAcc += dt;
+        while (softDropAcc >= 48) {
+          softDropAcc -= 48;
+          const events = commitAction({ type: 'softDrop' });
+          engineRef.current?.sync(stateRef.current, events);
+        }
+      } else {
+        softDropAcc = 0;
+      }
+
+      // Fixed 60Hz gravity & lock-delay accumulator
+      acc += dt;
+      while (acc >= TICK_MS && stateRef.current.status === 'playing') {
+        acc -= TICK_MS;
+        const events = commitAction({ type: 'tick' });
+        if (events.length > 0) {
+          engineRef.current?.sync(stateRef.current, events);
+        }
+      }
+    };
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
   }, [state.status, commitAction, paused]);
 
-  useArcadeSnapshot(() => state);
+  useArcadeSnapshot(() => stateRef.current);
+
   useEffect(() => {
     if (state.status === 'playing') arcade.start();
     if (state.status === 'over')
-      finish('lose', state.score, {
-        lines: state.lines,
-        maxCombo: state.combo,
+      finish('lose', stateRef.current.score, {
+        lines: stateRef.current.lines,
+        maxCombo: stateRef.current.maxCombo ?? stateRef.current.combo,
         startingLevel,
       });
-  }, [
-    state.status,
-    state.score,
-    state.lines,
-    state.combo,
-    startingLevel,
-    arcade.start,
-    finish,
-  ]);
+  }, [state.status, startingLevel, arcade.start, finish]);
+
   useEffect(() => {
     if (
       (paused && stateRef.current.status === 'playing') ||
       (!paused && stateRef.current.status === 'paused')
     )
-      commitAction({ type: 'togglePause' });
+      commitAction({ type: 'togglePause' }, true);
   }, [paused, commitAction]);
 
   const dispatch = useCallback(
@@ -165,7 +307,7 @@ const GameTetris3D = ({
         return;
       }
       if (pausedRef.current) return;
-      const events = commitAction(action);
+      const events = commitAction(action, true);
       engineRef.current?.sync(stateRef.current, events);
     },
     [commitAction, arcade.setPaused, arcade.restart],
@@ -208,7 +350,10 @@ const GameTetris3D = ({
         applyHorizontal(1);
       } else if (event.code === 'ArrowDown') {
         event.preventDefault();
-        dispatch({ type: 'softDrop' });
+        if (!softDropHeldRef.current) {
+          softDropHeldRef.current = true;
+          dispatch({ type: 'softDrop' });
+        }
       } else if (event.code === 'ArrowUp' || event.code === 'KeyX') {
         event.preventDefault();
         dispatch({ type: 'rotate', direction: 'cw' });
@@ -226,6 +371,8 @@ const GameTetris3D = ({
         dasRef.current = dasArrOnKeyUp(dasRef.current, -1);
       } else if (event.code === 'ArrowRight') {
         dasRef.current = dasArrOnKeyUp(dasRef.current, 1);
+      } else if (event.code === 'ArrowDown') {
+        softDropHeldRef.current = false;
       }
     };
 
@@ -237,40 +384,19 @@ const GameTetris3D = ({
     };
   }, [dispatch]);
 
-  useEffect(() => {
-    if (paused || state.status !== 'playing') {
-      dasRef.current = createDasArrState();
-      dasLastTimeRef.current = 0;
-      return;
-    }
-
-    let rafId = 0;
-    const loop = (time: number) => {
-      const last = dasLastTimeRef.current || time;
-      const dt = Math.min(time - last, 50);
-      dasLastTimeRef.current = time;
-      if (dasRef.current.held !== null) {
-        const result = dasArrTick(dasRef.current, dt, DEFAULT_DAS_ARR);
-        dasRef.current = result.state;
-        for (let i = 0; i < result.fires; i++) {
-          dispatch({ type: 'move', dx: result.state.held ?? 0 });
-        }
-      }
-      rafId = requestAnimationFrame(loop);
-    };
-    rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [state.status, dispatch, paused]);
-
-  const nextShape = useMemo(
-    () => SHAPES[state.nextPiece][0],
-    [state.nextPiece],
+  const previewPieces = useMemo(
+    () =>
+      state.nextQueue && state.nextQueue.length >= 3
+        ? state.nextQueue.slice(0, 3)
+        : [state.nextPiece],
+    [state.nextQueue, state.nextPiece],
   );
+
   const statusText =
     state.status === 'idle'
       ? t('tetris.startTip')
       : state.status === 'paused'
-        ? t('shooter.paused')
+        ? t('arcade.paused')
         : state.status === 'over'
           ? t('2048.gameOver')
           : t('tetris.status.playing');
@@ -301,7 +427,11 @@ const GameTetris3D = ({
 
   const handleTouchStart = (event: TouchEvent<HTMLElement>) => {
     const touch = event.changedTouches[0];
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      at: performance.now(),
+    };
   };
 
   const handleTouchEnd = (event: TouchEvent<HTMLElement>) => {
@@ -313,13 +443,21 @@ const GameTetris3D = ({
     const dy = touch.clientY - start.y;
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
+    const elapsed = Math.max(1, performance.now() - start.at);
+    // Tap to rotate!
+    if (Math.max(absX, absY) < 16 && elapsed < 240) {
+      dispatch({ type: 'rotate', direction: 'cw' });
+      return;
+    }
     if (Math.max(absX, absY) < 28) return;
     if (absX > absY) {
       dispatch({ type: 'move', dx: dx > 0 ? 1 : -1 });
     } else if (dy < 0) {
       dispatch({ type: 'rotate', direction: 'cw' });
-    } else {
+    } else if (dy > 65 && dy / elapsed > 0.35) {
       dispatch({ type: 'hardDrop' });
+    } else {
+      dispatch({ type: 'softDrop' });
     }
   };
 
@@ -358,6 +496,9 @@ const GameTetris3D = ({
         current={state.lines}
         target={(Math.floor(state.lines / 10) + 1) * 10}
         value={`${state.lines} / ${(Math.floor(state.lines / 10) + 1) * 10} ${t('arcade.lines')}`}
+        feedback={
+          state.combo > 1 ? `${t('arcade.combo')} ×${state.combo}` : undefined
+        }
       />
       <div
         className={`tetris-game tetris-theme-${theme}`}
@@ -371,8 +512,18 @@ const GameTetris3D = ({
             onTouchEnd={handleTouchEnd}
           >
             <div ref={stageRef} className="absolute inset-0" />
+            {callout && (
+              <div
+                key={callout.id}
+                className="juice-float-up pointer-events-none absolute top-1/3 left-1/2 z-20 rounded-xl bg-slate-950/75 px-4 py-1.5 text-xl font-black tracking-wider text-amber-300 shadow-lg"
+                aria-live="polite"
+              >
+                {callout.text}
+              </div>
+            )}
             <GameResultOverlay
               open={state.status === 'over'}
+              delayMs={650}
               tone="lose"
               title={t('2048.gameOver')}
               description={formatMessage(locale, 'tetris.score', {
@@ -413,6 +564,7 @@ const GameTetris3D = ({
                   piece: pieceLabel(state.heldPiece, t),
                 })}
               </span>
+              <MiniPieceGrid piece={state.heldPiece} size={11} />
               <span>
                 {formatMessage(locale, 'tetris.activeSpecial', {
                   special: specialLabel(state.activeSpecial, t),
@@ -456,26 +608,17 @@ const GameTetris3D = ({
             <div className="tetris-card">
               <p className="tetris-next-title">{t('tetris.nextBlock')}</p>
               <div
-                className="tetris-next-grid"
+                className="flex flex-col items-center gap-2"
                 role="img"
                 aria-label={t('tetris.nextBlockAria')}
               >
-                {nextShape.flatMap((row, rowIndex) =>
-                  row.map((cell, colIndex) => (
-                    <i
-                      key={`${rowIndex}-${colIndex}`}
-                      className={`tetris-next-cell${cell ? ' is-filled' : ''}`}
-                      style={
-                        cell
-                          ? {
-                              backgroundColor:
-                                TETRIS_COLORS[state.nextPiece + 1],
-                            }
-                          : undefined
-                      }
-                    />
-                  )),
-                )}
+                {previewPieces.map((piece, idx) => (
+                  <MiniPieceGrid
+                    key={`${idx}-${piece}`}
+                    piece={piece}
+                    size={idx === 0 ? 16 : 11}
+                  />
+                ))}
               </div>
             </div>
           </aside>
@@ -499,10 +642,10 @@ const GameTetris3D = ({
             {state.status === 'idle'
               ? t('common.start')
               : state.status === 'paused'
-                ? t('shooter.btnResume')
+                ? t('arcade.resume')
                 : state.status === 'over'
                   ? t('common.restart')
-                  : t('shooter.btnPause')}
+                  : t('arcade.pause')}
           </Button>
           <Button
             variant={skillReady ? 'default' : 'outline'}
@@ -586,14 +729,6 @@ const GameTetris3D = ({
     </GameShell>
   );
 };
-
-function supportsWebGL(): boolean {
-  if (typeof document === 'undefined') return false;
-  const canvas = document.createElement('canvas');
-  return Boolean(
-    canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl'),
-  );
-}
 
 export default GameTetris3D;
 

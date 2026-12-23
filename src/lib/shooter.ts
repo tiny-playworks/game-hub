@@ -4,7 +4,7 @@ export const SHOOTER = {
   playerW: 36,
   playerH: 42,
   bulletW: 4,
-  bulletH: 8,
+  bulletH: 10,
   bulletSpeed: -10,
   enemySpeed: 2,
   enemyW: 32,
@@ -14,14 +14,33 @@ export const SHOOTER = {
   fireCooldownFrames: 8,
 } as const;
 
+export type EnemyKind = 'basic' | 'zigzag' | 'shooter' | 'tank' | 'boss';
+export type PowerUpType = 'spread' | 'rapid' | 'shield' | 'bomb';
+
 export interface ShooterBullet {
   x: number;
   y: number;
+  vx?: number;
+  vy?: number;
+  enemy?: boolean;
 }
 
 export interface ShooterEnemy {
   x: number;
   y: number;
+  type?: EnemyKind;
+  hp?: number;
+  maxHp?: number;
+  phase?: number;
+  fireTimer?: number;
+  hitFlash?: number;
+  vx?: number;
+}
+
+export interface ShooterPickup {
+  x: number;
+  y: number;
+  type: PowerUpType;
 }
 
 export type ShooterStatus = 'idle' | 'playing' | 'paused' | 'over';
@@ -125,8 +144,12 @@ export function stepShooter(
   }
 
   bullets = bullets
-    .map((b) => ({ ...b, y: b.y + SHOOTER.bulletSpeed * dt }))
-    .filter((b) => b.y > -SHOOTER.bulletH);
+    .map((b) => ({
+      ...b,
+      x: b.x + (b.vx ?? 0) * dt,
+      y: b.y + (b.vy ?? SHOOTER.bulletSpeed) * dt,
+    }))
+    .filter((b) => b.y > -SHOOTER.bulletH && b.y < SHOOTER.h + 16);
 
   const wave = Math.floor(score / 100) + 1;
   const spawnInterval = Math.max(
@@ -155,17 +178,19 @@ export function stepShooter(
 
   const survivingEnemies: ShooterEnemy[] = [];
   for (const enemy of enemies) {
-    const hitBulletIndex = bullets.findIndex((b) =>
-      aabbOverlap(
-        b.x,
-        b.y,
-        SHOOTER.bulletW,
-        SHOOTER.bulletH,
-        enemy.x,
-        enemy.y,
-        SHOOTER.enemyW,
-        SHOOTER.enemyH,
-      ),
+    const hitBulletIndex = bullets.findIndex(
+      (b) =>
+        !b.enemy &&
+        aabbOverlap(
+          b.x,
+          b.y,
+          SHOOTER.bulletW,
+          SHOOTER.bulletH,
+          enemy.x,
+          enemy.y,
+          SHOOTER.enemyW,
+          SHOOTER.enemyH,
+        ),
     );
     if (hitBulletIndex >= 0) {
       bullets = bullets.filter((_, i) => i !== hitBulletIndex);

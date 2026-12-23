@@ -33,6 +33,8 @@ interface GameResultOverlayProps {
   extraAction?: ReactNode;
   isNewBest?: boolean;
   previousBest?: number | null;
+  /** Optional delay before displaying the modal so winning lines / final merges remain visible briefly. */
+  delayMs?: number;
 }
 
 const TONE_STYLE: Record<ResultTone, { ring: string; badge: string }> = {
@@ -62,11 +64,13 @@ export const GameResultOverlay = ({
   extraAction,
   isNewBest,
   previousBest,
+  delayMs = 0,
 }: GameResultOverlayProps) => {
   const { t, locale } = useLocale();
   const arcade = useOptionalArcade();
   const anchor = useRef<HTMLSpanElement>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
+  const [shown, setShown] = useState(() => open && delayMs <= 0);
   const card = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     setHost(
@@ -74,7 +78,19 @@ export const GameResultOverlay = ({
     );
   }, []);
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setShown(false);
+      return;
+    }
+    if (delayMs <= 0) {
+      setShown(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setShown(true), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [open, delayMs]);
+  useEffect(() => {
+    if (!shown) return;
     const previous = document.activeElement;
     card.current
       ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
@@ -83,8 +99,8 @@ export const GameResultOverlay = ({
       if (previous instanceof HTMLElement && previous.isConnected)
         previous.focus({ preventScroll: true });
     };
-  }, [open, host]);
-  if (!open) return <span ref={anchor} hidden />;
+  }, [shown, host]);
+  if (!shown) return <span ref={anchor} hidden />;
 
   const effectiveTone = arcade?.result?.challenge
     ? arcade.result.challenge.cleared
